@@ -368,4 +368,78 @@ export class MockOverlaySession {
       }
     }
   }
+
+  /** הזרמת טקסט חלקי של הצעה חיה ל-Overlay תוך כיבוד Pin ו-Hover Freeze (AC-17) */
+  public applyStreamingSuggestionDelta(delta: {
+    readonly traceId: string;
+    readonly suggestionType: SuggestionOutput['type'];
+    readonly partialTextHe: string;
+    readonly isAskAi: boolean;
+  }): void {
+    if (delta.isAskAi) {
+      return;
+    }
+    if (this.activeCard && (this.activeCard.pinned || this.activeCard.hoverFrozen)) {
+      return;
+    }
+    this.activeCard = {
+      output: {
+        type: delta.suggestionType,
+        title_he: 'הצעה חיה...',
+        text_he: delta.partialTextHe,
+        rationale_he: '',
+        sources: [],
+        playbook_updates: [],
+        confidence: 0.5,
+        ungrounded_warning: false,
+        trace_id: delta.traceId
+      },
+      remainingSeconds: BRAND_CONFIG.cardLifetimeSeconds,
+      pinned: false,
+      hoverFrozen: false,
+      userVote: null
+    };
+  }
+
+  /** החלת כרטיס הצעה מלא מה-Gateway + עדכון אוטומטי של שדות פלייבוק (AC-17) */
+  public applyLiveSuggestion(card: SuggestionOutput): void {
+    if (card.playbook_updates.length > 0) {
+      this.playbook = this.playbook.map((field) => {
+        const match = card.playbook_updates.find((u) => u.field === field.key);
+        return match ? { ...field, filled: true, value: match.value } : field;
+      });
+    }
+
+    if (this.activeCard && (this.activeCard.pinned || this.activeCard.hoverFrozen)) {
+      return;
+    }
+
+    this.activeCard = {
+      output: card,
+      remainingSeconds: BRAND_CONFIG.cardLifetimeSeconds,
+      pinned: false,
+      hoverFrozen: false,
+      userVote: null
+    };
+  }
+
+  public recordAskAiResponse(
+    question: string,
+    card: SuggestionOutput,
+    latencyMs: number
+  ): void {
+    const sourceTitle = card.ungrounded_warning
+      ? 'לא מופיע בחומר — אמת לפני התחייבות'
+      : (card.sources[0]?.title ?? 'הקשר השיחה החיה');
+    this.askAiHistory = [
+      {
+        id: card.trace_id ?? `ask_${Date.now()}`,
+        question: redactHebrewPII(question),
+        answerHe: card.text_he,
+        sourceTitle,
+        latencyMs
+      },
+      ...this.askAiHistory
+    ];
+  }
 }

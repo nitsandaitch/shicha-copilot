@@ -278,6 +278,7 @@ export class OverlayController {
           },
           ...this.session.cues
         ];
+        this.syncContextToGateway();
         break;
 
       case 'cue:trigger': {
@@ -304,7 +305,16 @@ export class OverlayController {
       }
 
       case 'ai:ask':
-        await this.session.askAi(cmd.question);
+        if (this.liveGateway?.isActive() && this.liveGateway.askAi) {
+          const res = await this.liveGateway.askAi({
+            question: cmd.question,
+            mode: cmd.mode,
+            limitToCurrentCall: cmd.limitToCurrentCall
+          });
+          this.session.recordAskAiResponse(cmd.question, res.card, res.latencyMs);
+        } else {
+          await this.session.askAi(cmd.question);
+        }
         break;
 
       case 'locale:set':
@@ -398,6 +408,7 @@ export class OverlayController {
               traceId,
               lastNoticeHe: undefined
             };
+            this.syncContextToGateway();
             this.emitSnapshot();
           },
           onTranscript: (event, clientLatency) => {
@@ -408,6 +419,16 @@ export class OverlayController {
               latencyP95Ms: clientLatency.p95Ms
             };
             this.emitSnapshot();
+          },
+          onSuggestionDelta: (delta) => {
+            this.session.applyStreamingSuggestionDelta(delta);
+            this.emitSnapshot();
+          },
+          onSuggestion: ({ card, isAskAi }) => {
+            if (!isAskAi) {
+              this.session.applyLiveSuggestion(card);
+              this.emitSnapshot();
+            }
           },
           onFailover: (noticeHe, toProvider) => {
             this.liveTranscription = {
@@ -454,6 +475,27 @@ export class OverlayController {
       ...this.liveTranscription,
       connected: false
     };
+  }
+
+  private syncContextToGateway(): void {
+    if (!this.liveGateway?.sendContext) {
+      return;
+    }
+    this.liveGateway.sendContext({
+      cues: this.session.cues.map((c) => ({
+        id: c.id,
+        tag: c.tag,
+        when: c.when,
+        thenSay: c.thenSay
+      })),
+      playbook: this.session.playbook.map((p) => ({
+        key: p.key,
+        labelHe: p.labelHe,
+        filled: p.filled,
+        value: p.value,
+        recommendedQuestionHe: p.recommendedQuestionHe
+      }))
+    });
   }
 
   public async runSelfTest(): Promise<ScreenShareSelfTestResult> {

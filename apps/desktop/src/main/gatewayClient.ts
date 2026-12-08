@@ -10,6 +10,12 @@ import {
   SpeechOnsetLatencyTracker,
   type ClientControlMessageInput,
   type LatencySummary,
+  type RetrievedDocInput,
+  type SessionCueInput,
+  type SessionPlaybookField,
+  type SuggestionOutput,
+  type SuggestionTimings,
+  type SuggestionType,
   type TranscriptEvent
 } from '@shicha/shared';
 
@@ -18,8 +24,22 @@ export interface LiveGatewayCallbacks {
     readonly sessionId: string;
     readonly traceId: string;
     readonly sttProvider: string;
+    readonly llmProvider?: string;
   }) => void;
   readonly onTranscript: (event: TranscriptEvent, clientLatency: LatencySummary) => void;
+  readonly onSuggestionDelta?: (delta: {
+    readonly traceId: string;
+    readonly suggestionType: SuggestionType;
+    readonly partialTextHe: string;
+    readonly isAskAi: boolean;
+    readonly requestId?: string;
+  }) => void;
+  readonly onSuggestion?: (payload: {
+    readonly card: SuggestionOutput;
+    readonly isAskAi: boolean;
+    readonly requestId?: string;
+    readonly timings: SuggestionTimings;
+  }) => void;
   readonly onFailover: (noticeHe: string, toProvider: string) => void;
   readonly onError: (messageHe: string, fatal: boolean) => void;
   readonly onDisconnected: (reasonHe?: string) => void;
@@ -32,10 +52,23 @@ export interface LiveGatewayStartParams {
   readonly platform: 'win32' | 'darwin' | 'linux';
 }
 
+export interface LiveGatewayContextPayload {
+  readonly cues?: readonly SessionCueInput[];
+  readonly playbook?: readonly SessionPlaybookField[];
+  readonly knowledgeDocs?: readonly RetrievedDocInput[];
+  readonly callRemainingSeconds?: number;
+}
+
 export interface LiveGatewayPort {
   start(params: LiveGatewayStartParams, callbacks: LiveGatewayCallbacks): Promise<void>;
   stop(): Promise<void>;
   isActive(): boolean;
+  sendContext?(context: LiveGatewayContextPayload): void;
+  askAi?(input: {
+    readonly question: string;
+    readonly mode: 'context' | 'screen' | 'search';
+    readonly limitToCurrentCall: boolean;
+  }): Promise<{ readonly card: SuggestionOutput; readonly latencyMs: number }>;
 }
 
 export interface DesktopLiveGatewayBridgeOptions {
@@ -58,6 +91,15 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
   private latencyTracker = new SpeechOnsetLatencyTracker();
   private active = false;
   private stopping = false;
+  private readonly pendingAskAi = new Map<
+    string,
+    {
+      readonly startedAt: number;
+      readonly resolve: (res: { readonly card: SuggestionOutput; readonly latencyMs: number }) => void;
+      readonly reject: (err: Error) => void;
+      readonly timer: NodeJS.Timeout;
+    }
+  >();
 
   public constructor(options: DesktopLiveGatewayBridgeOptions) {
     this.opts = options;
@@ -65,6 +107,52 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
 
   public isActive(): boolean {
     return this.active;
+  }
+
+  public sendContext(context: LiveGatewayContextPayload): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    const msg: ClientControlMessageInput = {
+      type: 'session.context',
+      ...(context.cues ? { cues: [...context.cues] } : {}),
+      ...(context.playbook ? { playbook: [...context.playbook] } : {}),
+      ...(context.knowledgeDocs ? { knowledgeDocs: [...context.knowledgeDocs] } : {}),
+      ...(context.callRemainingSeconds !== undefined
+        ? { callRemainingSeconds: context.callRemainingSeconds }
+        : {})
+    };
+    this.socket.send(JSON.stringify(msg));
+  }
+
+  public async askAi(input: {
+    readonly question: string;
+    readonly mode: 'context' | 'screen' | 'search';
+    readonly limitToCurrentCall: boolean;
+  }): Promise<{ readonly card: SuggestionOutput; readonly latencyMs: number }> {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      throw new Error('אין חיבור פעיל ל-Gateway לצורך Ask AI');
+    }
+    const requestId = `req_${crypto.randomBytes(5).toString('hex')}`;
+    const startedAt = Date.now();
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingAskAi.delete(requestId);
+        reject(new Error('פג הזמן לתשובת Ask AI (> 5s)'));
+      }, 5000);
+
+      this.pendingAskAi.set(requestId, { startedAt, resolve, reject, timer });
+
+      const msg: ClientControlMessageInput = {
+        type: 'ai.ask',
+        requestId,
+        question: input.question,
+        mode: input.mode,
+        limitToCurrentCall: input.limitToCurrentCall
+      };
+      this.socket!.send(JSON.stringify(msg));
+    });
   }
 
   public async start(
@@ -132,7 +220,8 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
             callbacks.onReady({
               sessionId: msg.sessionId,
               traceId: msg.traceId,
-              sttProvider: msg.sttProvider
+              sttProvider: msg.sttProvider,
+              llmProvider: msg.llmProvider
             });
             resolve();
             break;
@@ -141,6 +230,35 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
             this.latencyTracker.onTranscriptText(msg.event.channel, Date.now());
             callbacks.onTranscript(msg.event, this.latencyTracker.summary());
             break;
+
+          case 'suggestion.delta':
+            callbacks.onSuggestionDelta?.({
+              traceId: msg.traceId,
+              suggestionType: msg.suggestionType,
+              partialTextHe: msg.partialTextHe,
+              isAskAi: msg.isAskAi,
+              requestId: msg.requestId
+            });
+            break;
+
+          case 'suggestion': {
+            if (msg.requestId && this.pendingAskAi.has(msg.requestId)) {
+              const pending = this.pendingAskAi.get(msg.requestId)!;
+              this.pendingAskAi.delete(msg.requestId);
+              clearTimeout(pending.timer);
+              pending.resolve({
+                card: msg.card,
+                latencyMs: Math.max(0, Date.now() - pending.startedAt)
+              });
+            }
+            callbacks.onSuggestion?.({
+              card: msg.card,
+              isAskAi: msg.isAskAi,
+              requestId: msg.requestId,
+              timings: msg.timings
+            });
+            break;
+          }
 
           case 'stt.failover':
             callbacks.onFailover(msg.reasonHe, msg.to);
@@ -162,6 +280,11 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
 
       ws.once('close', () => {
         clearTimeout(readyTimer);
+        for (const [id, pending] of this.pendingAskAi) {
+          clearTimeout(pending.timer);
+          pending.reject(new Error('החיבור ל-Gateway נסגר לפני קבלת תשובת Ask AI'));
+          this.pendingAskAi.delete(id);
+        }
         const wasActive = this.active;
         this.active = false;
         if (!this.stopping && wasActive) {

@@ -6,6 +6,7 @@ import {
   decodeAudioFrame,
   redactHebrewPII,
   SpeechOnsetLatencyTracker,
+  type LLMProvider,
   type ServerMessage,
   type SpeakerChannel,
   type STTProvider,
@@ -13,6 +14,8 @@ import {
   type TranscriptEvent
 } from '@shicha/shared';
 import type { AuthClaims } from './auth.js';
+import { StreamingMockLLMProvider } from './llm/mockLlmProvider.js';
+import { SuggestionOrchestrator } from './orchestrator/orchestrator.js';
 import { FailoverSTTProvider, type FailoverEvent } from './stt/failoverProvider.js';
 
 export interface LiveSessionOptions {
@@ -20,17 +23,20 @@ export interface LiveSessionOptions {
   readonly claims: AuthClaims;
   readonly primaryStt: STTProvider;
   readonly fallbackStt: STTProvider | null;
+  readonly llmProvider?: LLMProvider;
   readonly defaultKeyterms: readonly string[];
+  readonly forbiddenTerms?: readonly string[];
   readonly onClosed?: (stats: { readonly sessionId: string | null; readonly samples: number }) => void;
   readonly now?: () => number;
 }
 
 /**
- * מנהל סשן WebSocket חי אחד של נציג (שלב 3):
+ * מנהל סשן WebSocket חי אחד של נציג (שלב 3 + שלב 4):
  * - פותח שני זרמי STT מקבילים (ערוץ 'rep' = מיקרופון / "אני", ערוץ 'customer' = מערכת / "לקוח")
  * - מריץ Failover אוטומטי מ-Soniox ל-Deepgram (או Mock) בלי לאבד מילים
- * - מסנן PII עברי (ת"ז, אשראי, טלפון, IBAN) לפני שידור התמלול
- * - מודד חביון תחילת דיבור → תמלול חלקי ראשון (AC-12) עם trace_id
+ * - מפעיל את SuggestionOrchestrator על התמלול החי ומזרים `suggestion.delta` ו-`suggestion` (Claude/Mock)
+ * - מטפל בבקשות `ai.ask` (עקיפת rate-limit לפי AC-16) וב-`session.context` (Cues/Playbook/Docs)
+ * - מסנן PII עברי (ת"ז, אשראי, טלפון, IBAN) לפני שידור ולפני שליחה ל-LLM
  * - לעולם אינו כותב אודיו לדיסק (AC-27)
  */
 export class LiveGatewaySession {
@@ -38,10 +44,12 @@ export class LiveGatewaySession {
   private readonly claims: AuthClaims;
   private readonly primaryStt: STTProvider;
   private readonly fallbackStt: STTProvider | null;
+  private readonly llmProvider: LLMProvider;
   private readonly defaultKeyterms: readonly string[];
   private readonly onClosed?: (stats: { readonly sessionId: string | null; readonly samples: number }) => void;
   private readonly now: () => number;
   private readonly latencyTracker = new SpeechOnsetLatencyTracker();
+  private readonly orchestrator: SuggestionOrchestrator;
 
   private sessionId: string | null = null;
   private sessionTraceId: string | null = null;
@@ -54,9 +62,43 @@ export class LiveGatewaySession {
     this.claims = options.claims;
     this.primaryStt = options.primaryStt;
     this.fallbackStt = options.fallbackStt;
+    this.llmProvider = options.llmProvider ?? new StreamingMockLLMProvider();
     this.defaultKeyterms = options.defaultKeyterms;
     this.onClosed = options.onClosed;
     this.now = options.now ?? Date.now;
+
+    this.orchestrator = new SuggestionOrchestrator({
+      llmProvider: this.llmProvider,
+      forbiddenTerms: options.forbiddenTerms,
+      now: this.now,
+      callbacks: {
+        onSuggestionDelta: (delta) => {
+          if (this.closed) {
+            return;
+          }
+          this.send({
+            type: 'suggestion.delta',
+            traceId: delta.traceId,
+            suggestionType: delta.suggestionType,
+            partialTextHe: delta.partialTextHe,
+            isAskAi: delta.isAskAi,
+            ...(delta.requestId ? { requestId: delta.requestId } : {})
+          });
+        },
+        onSuggestion: ({ card, isAskAi, requestId, timings }) => {
+          if (this.closed) {
+            return;
+          }
+          this.send({
+            type: 'suggestion',
+            card,
+            isAskAi,
+            ...(requestId ? { requestId } : {}),
+            timings
+          });
+        }
+      }
+    });
 
     this.socket.on('message', (raw, isBinary) => {
       void this.handleMessage(raw, isBinary);
@@ -121,6 +163,28 @@ export class LiveGatewaySession {
 
       case 'session.start':
         await this.startSession(msg.sessionId, msg.language, msg.keyterms);
+        break;
+
+      case 'session.context':
+        this.orchestrator.updateContext({
+          cues: msg.cues,
+          playbook: msg.playbook,
+          knowledgeDocs: msg.knowledgeDocs,
+          callRemainingSeconds: msg.callRemainingSeconds
+        });
+        break;
+
+      case 'ai.ask':
+        void this.orchestrator
+          .handleAskAi({ requestId: msg.requestId, question: msg.question })
+          .catch((err: unknown) => {
+            this.send({
+              type: 'error',
+              code: 'ASK_AI_FAILED',
+              messageHe: `תקלה בעיבוד שאלת AI: ${err instanceof Error ? err.message : 'שגיאה'}`,
+              fatal: false
+            });
+          });
         break;
 
       case 'session.stop':
@@ -211,6 +275,18 @@ export class LiveGatewaySession {
         event: sanitizedEvent,
         ...(onsetLatency !== undefined ? { gatewayOnsetLatencyMs: onsetLatency } : {})
       });
+
+      // הזנת האירוע למתזמר ההצעות בזמן אמת (שלב 4)
+      void this.orchestrator.onTranscriptEvent(sanitizedEvent).catch((err: unknown) => {
+        if (!this.closed) {
+          this.send({
+            type: 'error',
+            code: 'SUGGESTION_ENGINE_ERROR',
+            messageHe: `תקלה במנוע ההצעות: ${err instanceof Error ? err.message : 'שגיאה'}`,
+            fatal: false
+          });
+        }
+      });
     };
 
     const onChannelError = (channel: SpeakerChannel) => (err: Error): void => {
@@ -258,7 +334,8 @@ export class LiveGatewaySession {
         type: 'session.ready',
         sessionId,
         traceId: this.sessionTraceId,
-        sttProvider: failoverProvider.name
+        sttProvider: failoverProvider.name,
+        llmProvider: this.llmProvider.name
       });
     } catch (err) {
       this.starting = false;
@@ -276,6 +353,7 @@ export class LiveGatewaySession {
     const toClose = Object.values(this.streams).filter((s): s is STTStream => Boolean(s));
     this.streams = {};
     this.sessionId = null;
+    this.orchestrator.dispose();
     await Promise.allSettled(toClose.map((s) => s.close()));
     if (notifyClient && activeId) {
       this.send({

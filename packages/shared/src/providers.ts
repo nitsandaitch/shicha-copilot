@@ -1,8 +1,14 @@
 import type {
   SpeakerChannel,
   SuggestionOutput,
+  SuggestionType,
   TranscriptEvent
 } from './schemas.js';
+import type {
+  RetrievedDocInput,
+  SessionCueInput,
+  SessionPlaybookField
+} from './liveProtocol.js';
 
 // ============================================================================
 // חוזי ספקים (כלל 7 בסעיף 17: STTProvider, LLMProvider, CRMProvider + Mocks)
@@ -29,21 +35,36 @@ export interface STTProvider {
   startStream(config: STTSessionConfig): Promise<STTStream>;
 }
 
+export type LLMModelTier = 'live' | 'deep';
+
 export interface LiveLLMRequest {
   readonly traceId: string;
   readonly recentTranscript: readonly TranscriptEvent[];
-  readonly retrievedDocs: readonly {
-    readonly docId: string;
-    readonly title: string;
-    readonly page?: number;
-    readonly snippet: string;
-  }[];
+  readonly retrievedDocs: readonly RetrievedDocInput[];
   readonly userQuestion?: string;
+  readonly triggerKind?: SuggestionType;
+  readonly modelTier?: LLMModelTier;
+  readonly rollingSummaryHe?: string;
+  readonly playbookState?: readonly SessionPlaybookField[];
+  readonly activeCues?: readonly SessionCueInput[];
+  readonly talkRatioRepPct?: number;
+  readonly orgContextHe?: string;
+  readonly forbiddenTerms?: readonly string[];
+}
+
+export interface LLMStreamCallbacks {
+  readonly onFirstToken?: (tsMs: number) => void;
+  readonly onPartialTextHe?: (partialTextHe: string, suggestionType: SuggestionType) => void;
+  readonly signal?: AbortSignal;
 }
 
 export interface LLMProvider {
   readonly name: string;
   generateSuggestion(request: LiveLLMRequest): Promise<SuggestionOutput>;
+  streamSuggestion?(
+    request: LiveLLMRequest,
+    callbacks?: LLMStreamCallbacks
+  ): Promise<SuggestionOutput>;
 }
 
 export interface CRMSyncPayload {

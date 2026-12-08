@@ -14,7 +14,18 @@ export * from './stt/deepgramProvider.js';
 export * from './stt/scriptedMockProvider.js';
 export * from './stt/failoverProvider.js';
 export * from './stt/factory.js';
+export * from './llm/claudeSchema.js';
+export * from './llm/claudeProvider.js';
+export * from './llm/mockLlmProvider.js';
+export * from './llm/factory.js';
+export * from './orchestrator/turnDetector.js';
+export * from './orchestrator/triggerEngine.js';
+export * from './orchestrator/contextBuilder.js';
+export * from './orchestrator/guardrails.js';
+export * from './orchestrator/cardRanker.js';
+export * from './orchestrator/orchestrator.js';
 export * from './eval/sttEval.js';
+export * from './eval/suggestionEval.js';
 
 export interface GatewayHealthStatus {
   readonly status: 'ok';

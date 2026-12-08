@@ -17,11 +17,19 @@ const GatewayEnvSchema = z.object({
   DEEPGRAM_MODEL: z.string().default('nova-3'),
   STT_DEFAULT_KEYTERMS: z.string().default(''),
   MOCK_STT_PROCESSING_DELAY_MS: z.coerce.number().int().min(0).max(5000).default(180),
+  LLM_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
+  ANTHROPIC_API_KEY: z.string().default(''),
+  ANTHROPIC_BASE_URL: z.string().url().default('https://api.anthropic.com'),
+  LLM_LIVE_MODEL: z.string().min(1).default('claude-haiku-4-5'),
+  LLM_DEEP_MODEL: z.string().min(1).default('claude-sonnet-4-5'),
+  MOCK_LLM_TTFT_MS: z.coerce.number().int().min(0).max(5000).default(45),
+  LLM_FORBIDDEN_TERMS: z.string().default('התחייבות משפטית,הנחה של 50%,בחינם לתמיד'),
   GATEWAY_MAX_SESSIONS_PER_USER: z.coerce.number().int().min(1).max(10).default(2)
 });
 
 export type GatewayConfig = z.infer<typeof GatewayEnvSchema> & {
   readonly defaultKeyterms: readonly string[];
+  readonly forbiddenTerms: readonly string[];
 };
 
 const INSECURE_SECRET_MARKERS = ['replace-with', 'changeme', 'dev-only'];
@@ -37,9 +45,15 @@ export function loadGatewayConfig(env: NodeJS.ProcessEnv | Record<string, string
   if (parsed.NODE_ENV === 'production' && parsed.STT_PROVIDER === 'mock') {
     throw new Error('STT_PROVIDER=mock אסור בסביבת production');
   }
+  if (parsed.NODE_ENV === 'production' && parsed.LLM_PROVIDER === 'mock') {
+    throw new Error('LLM_PROVIDER=mock אסור בסביבת production');
+  }
   return {
     ...parsed,
     defaultKeyterms: parsed.STT_DEFAULT_KEYTERMS.split(',')
+      .map((t) => t.trim())
+      .filter(Boolean),
+    forbiddenTerms: parsed.LLM_FORBIDDEN_TERMS.split(',')
       .map((t) => t.trim())
       .filter(Boolean)
   };

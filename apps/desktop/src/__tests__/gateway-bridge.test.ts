@@ -114,7 +114,7 @@ describe('Desktop OverlayController ↔ Realtime Gateway (שלב 3)', () => {
       capture.emitSimulatedFrame('them', silence);
     }
 
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 260));
 
     const snap = controller.getSnapshot();
     const repLine = snap.transcript.find((l) => l.channel === 'rep');
@@ -134,6 +134,20 @@ describe('Desktop OverlayController ↔ Realtime Gateway (שלב 3)', () => {
     expect(p50).not.toBeNull();
     expect(p50).toBeDefined();
     expect(p50!).toBeLessThanOrEqual(800);
+
+    // שלב 4: מנוע ההצעות ב-Gateway הפיק כרטיס התנגדות חי ושידר אותו ל-Overlay
+    expect(snap.activeCard).not.toBeNull();
+    expect(snap.activeCard?.output.type).toBe('objection');
+    expect(snap.activeCard?.output.trace_id).toBeDefined();
+
+    // AC-16: בקשת Ask AI דרך ה-Gateway עוקפת מגבלת קצב ומחזירה תשובה
+    await controller.handleCommand({
+      kind: 'ai:ask',
+      question: 'איך עונים להתנגדות המחיר?',
+      mode: 'context',
+      limitToCurrentCall: true
+    });
+    expect(controller.getSnapshot().askAiHistory[0]?.question).toBe('איך עונים להתנגדות המחיר?');
 
     await controller.handleCommand({ kind: 'session:stop' });
     expect(controller.getSnapshot().liveTranscription?.connected).toBe(false);

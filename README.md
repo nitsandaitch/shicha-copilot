@@ -116,9 +116,12 @@ pnpm --filter @shicha/desktop start
 
 # הרצת הערכת AC-11 / AC-12 על סט העברית הקטן
 pnpm --filter @shicha/gateway eval:stt
+
+# הרצת Eval Harness של 30 קטעי שיחה בעברית + סימולציית 100 שיחות (שלב 4 — AC-13, AC-15)
+pnpm --filter @shicha/gateway eval:suggestions
 ```
 
-להפעלה מול ספקי אמת, הגדירו ב-`.env` בצד השרת בלבד `STT_PROVIDER=soniox`, `SONIOX_API_KEY=...`, וגיבוי `STT_FALLBACK_PROVIDER=deepgram`, `DEEPGRAM_API_KEY=...`.
+להפעלה מול ספקי אמת, הגדירו ב-`.env` בצד השרת בלבד `STT_PROVIDER=soniox`, `SONIOX_API_KEY=...`, גיבוי `STT_FALLBACK_PROVIDER=deepgram`, `DEEPGRAM_API_KEY=...`, וכן `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...`, `LLM_LIVE_MODEL=claude-haiku-4-5`, `LLM_DEEP_MODEL=claude-sonnet-4-5`.
 
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 

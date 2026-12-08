@@ -2,7 +2,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import websocket from '@fastify/websocket';
 import {
   LIVE_WS_PATH,
-  MockLLMProvider,
   type LLMProvider,
   type STTProvider
 } from '@shicha/shared';
@@ -10,6 +9,7 @@ import { z } from 'zod';
 import { extractBearerToken, GatewayAuth, type AuthClaims } from './auth.js';
 import type { GatewayConfig } from './config.js';
 import { LiveGatewaySession } from './liveSession.js';
+import { createLlmProvider } from './llm/factory.js';
 import { createSttProviders } from './stt/factory.js';
 
 export interface GatewayServerOptions {
@@ -48,7 +48,7 @@ export async function createGatewayServer(
   const autoProviders = createSttProviders(config);
   const primaryStt = options.primaryStt ?? autoProviders.primary;
   const fallbackStt = options.fallbackStt !== undefined ? options.fallbackStt : autoProviders.fallback;
-  const llmProvider = options.llmProvider ?? new MockLLMProvider();
+  const llmProvider = options.llmProvider ?? createLlmProvider(config);
 
   const app = Fastify({ logger: options.logger ?? false });
   await app.register(websocket, {
@@ -133,7 +133,9 @@ export async function createGatewayServer(
         claims,
         primaryStt,
         fallbackStt,
+        llmProvider,
         defaultKeyterms: config.defaultKeyterms,
+        forbiddenTerms: config.forbiddenTerms,
         onClosed: () => {
           allSessions.delete(session);
           const set = activeByUser.get(claims.sub);

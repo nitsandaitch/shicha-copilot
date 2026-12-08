@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node ./dist/bin.js",
     "dev": "tsx ./src/bin.ts",
-    "eval:stt": "node -e \"import('./dist/eval/sttEval.js').then(m => m.runHebrewSttMiniEval()).then(r => console.log(JSON.stringify(r, null, 2)))\""
+    "eval:stt": "node -e \"import('./dist/eval/sttEval.js').then(m => m.runHebrewSttMiniEval()).then(r => console.log(JSON.stringify(r, null, 2)))\"",
+    "eval:suggestions": "node -e \"import('./dist/eval/suggestionEval.js').then(m => m.runHebrewSuggestionEval()).then(r => console.log(JSON.stringify(r, null, 2)))\""
   },
   "dependencies": {
     "@fastify/websocket": "^11.3.8",

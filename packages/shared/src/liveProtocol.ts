@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { SpeakerChannelSchema, TranscriptEventSchema, type SpeakerChannel } from './schemas.js';
+import {
+  SpeakerChannelSchema,
+  SuggestionOutputSchema,
+  SuggestionTypeSchema,
+  TranscriptEventSchema,
+  type SpeakerChannel
+} from './schemas.js';
 
 // ============================================================================
 // פרוטוקול WebSocket בין אפליקציית הדסקטופ ל-Gateway (שלב 3)
@@ -62,6 +68,31 @@ export function decodeAudioFrame(buf: Uint8Array): DecodedAudioFrame {
   };
 }
 
+export const SessionCueInputSchema = z.object({
+  id: z.string().min(1),
+  tag: z.string().min(1).max(60),
+  when: z.string().min(1).max(200),
+  thenSay: z.string().min(1).max(300)
+});
+export type SessionCueInput = z.infer<typeof SessionCueInputSchema>;
+
+export const SessionPlaybookFieldSchema = z.object({
+  key: z.string().min(1),
+  labelHe: z.string().min(1),
+  filled: z.boolean(),
+  value: z.string().default(''),
+  recommendedQuestionHe: z.string().default('')
+});
+export type SessionPlaybookField = z.infer<typeof SessionPlaybookFieldSchema>;
+
+export const RetrievedDocInputSchema = z.object({
+  docId: z.string().min(1),
+  title: z.string().min(1),
+  page: z.number().int().positive().optional(),
+  snippet: z.string().min(1).max(2000)
+});
+export type RetrievedDocInput = z.infer<typeof RetrievedDocInputSchema>;
+
 /** הודעות בקרה מהלקוח (Desktop) ל-Gateway */
 export const ClientControlMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -71,6 +102,20 @@ export const ClientControlMessageSchema = z.discriminatedUnion('type', [
     keyterms: z.array(z.string().min(1).max(60)).max(200).default([]),
     consentConfirmed: z.literal(true),
     clientPlatform: z.enum(['win32', 'darwin', 'linux'])
+  }),
+  z.object({
+    type: z.literal('session.context'),
+    cues: z.array(SessionCueInputSchema).max(50).optional(),
+    playbook: z.array(SessionPlaybookFieldSchema).max(20).optional(),
+    knowledgeDocs: z.array(RetrievedDocInputSchema).max(50).optional(),
+    callRemainingSeconds: z.number().int().nonnegative().optional()
+  }),
+  z.object({
+    type: z.literal('ai.ask'),
+    requestId: z.string().min(1).max(64),
+    question: z.string().min(1).max(500),
+    mode: z.enum(['context', 'screen', 'search']).default('context'),
+    limitToCurrentCall: z.boolean().default(true)
   }),
   z.object({ type: z.literal('session.stop') }),
   z.object({ type: z.literal('ping'), id: z.number().int().nonnegative() })
@@ -85,19 +130,44 @@ export const LatencySummarySchema = z.object({
 });
 export type LatencySummary = z.infer<typeof LatencySummarySchema>;
 
+export const SuggestionTimingsSchema = z.object({
+  triggerTsMs: z.number().nonnegative(),
+  llmFirstTokenTsMs: z.number().nonnegative(),
+  completedTsMs: z.number().nonnegative(),
+  ttftMs: z.number().nonnegative(),
+  totalMs: z.number().nonnegative()
+});
+export type SuggestionTimings = z.infer<typeof SuggestionTimingsSchema>;
+
 /** הודעות מה-Gateway ללקוח */
 export const ServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('session.ready'),
     sessionId: z.string(),
     traceId: z.string(),
-    sttProvider: z.string()
+    sttProvider: z.string(),
+    llmProvider: z.string().optional()
   }),
   z.object({
     type: z.literal('transcript'),
     event: TranscriptEventSchema,
     /** חביון בצד ה-Gateway: מתחילת דיבור (VAD) ועד הטקסט הראשון של הסגמנט */
     gatewayOnsetLatencyMs: z.number().nonnegative().optional()
+  }),
+  z.object({
+    type: z.literal('suggestion.delta'),
+    traceId: z.string(),
+    suggestionType: SuggestionTypeSchema,
+    partialTextHe: z.string(),
+    isAskAi: z.boolean().default(false),
+    requestId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('suggestion'),
+    card: SuggestionOutputSchema,
+    isAskAi: z.boolean().default(false),
+    requestId: z.string().optional(),
+    timings: SuggestionTimingsSchema
   }),
   z.object({
     type: z.literal('stt.failover'),
