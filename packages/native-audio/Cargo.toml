@@ -1,0 +1,12 @@
+[package]
+name = "shicha-native-audio"
+version = "0.1.0"
+edition = "2021"
+description = "Cross-platform dual-channel audio capture (Windows WASAPI + macOS Core Audio Tap / ScreenCaptureKit) for Shicha"
+publish = false
+
+[lib]
+name = "shicha_native_audio"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]

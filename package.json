@@ -1,0 +1,30 @@
+{
+  "name": "shicha-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "עוזר מכירות AI בזמן אמת בחלון צף (Windows + macOS) בעברית ו-RTL",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rust": "cargo test --manifest-path packages/native-audio/Cargo.toml",
+    "check:all": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:rust",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.16.0",
+    "@types/node": "^22.10.1",
+    "eslint": "^9.16.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.17.0",
+    "vitest": "^2.1.8",
+    "zod": "^3.24.1"
+  }
+}

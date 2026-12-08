@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+release/
+target/
+*.node
+
+# Environment & Secrets (NEVER commit secrets — Rule 6)
+.env
+.env.local
+.env.*.local
+*.pem
+*.pfx
+*.p12
+
+# Diagnostic WAV files (dev-only; audio is never persisted in prod — Rule 6 & AC-27)
+*.wav
+*.pcm
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+coverage/
