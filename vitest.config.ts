@@ -10,9 +10,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: [
-      'packages/**/__tests__/**/*.test.ts',
-      'apps/**/__tests__/**/*.test.ts',
-      'services/**/__tests__/**/*.test.ts'
+      'packages/**/__tests__/**/*.test.{ts,tsx}',
+      'apps/**/__tests__/**/*.test.{ts,tsx}',
+      'services/**/__tests__/**/*.test.{ts,tsx}'
     ],
     globals: false
   }

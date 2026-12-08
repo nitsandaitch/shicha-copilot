@@ -3,12 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./dist/main/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build:main": "tsc -p tsconfig.json",
+    "build:preload": "tsc -p tsconfig.preload.json && node -e \"require('node:fs').writeFileSync('dist/preload-cjs/package.json', JSON.stringify({type:'commonjs'}))\"",
+    "build:renderer": "vite build",
+    "build": "pnpm build:main && pnpm build:preload && pnpm build:renderer",
+    "dev:renderer": "vite",
+    "start": "pnpm build && electron ./dist/main/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },
   "dependencies": {
     "@shicha/native-audio": "workspace:*",
-    "@shicha/shared": "workspace:*"
+    "@shicha/shared": "workspace:*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.1.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "jsdom": "^25.0.1",
+    "vite": "^5.4.11"
   }
 }

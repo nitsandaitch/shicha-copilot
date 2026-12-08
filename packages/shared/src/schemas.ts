@@ -91,6 +91,9 @@ export type OrgPolicy = z.infer<typeof OrgPolicySchema>;
 /** אימות הודעות IPC באפליקציית Electron (כלל 6 — הקשחת אבטחה) */
 export const IpcCommandSchema = z.discriminatedUnion('kind', [
   z.object({
+    kind: z.literal('window:get-snapshot')
+  }),
+  z.object({
     kind: z.literal('window:set-state'),
     state: OverlayStateSchema
   }),
@@ -100,8 +103,24 @@ export const IpcCommandSchema = z.discriminatedUnion('kind', [
     forward: z.boolean().default(true)
   }),
   z.object({
+    kind: z.literal('window:set-focusable'),
+    focusable: z.boolean()
+  }),
+  z.object({
     kind: z.literal('window:set-ghost'),
     enabled: z.boolean()
+  }),
+  z.object({
+    kind: z.literal('window:move-by'),
+    deltaX: z.number().int().min(-4000).max(4000),
+    deltaY: z.number().int().min(-4000).max(4000)
+  }),
+  z.object({
+    kind: z.literal('window:set-opacity'),
+    opacity: z.number().min(0.3).max(1)
+  }),
+  z.object({
+    kind: z.literal('window:check-screenshare')
   }),
   z.object({
     kind: z.literal('window:panic')
@@ -114,13 +133,50 @@ export const IpcCommandSchema = z.discriminatedUnion('kind', [
     kind: z.literal('session:pause')
   }),
   z.object({
+    kind: z.literal('session:resume')
+  }),
+  z.object({
     kind: z.literal('session:stop')
+  }),
+  z.object({
+    kind: z.literal('session:simulate-turn')
+  }),
+  z.object({
+    kind: z.literal('card:hover'),
+    frozen: z.boolean()
+  }),
+  z.object({
+    kind: z.literal('card:toggle-pin')
+  }),
+  z.object({
+    kind: z.literal('card:rate'),
+    vote: z.enum(['up', 'down'])
+  }),
+  z.object({
+    kind: z.literal('cue:add'),
+    tag: z.string().min(1).max(40),
+    when: z.string().min(1).max(160),
+    thenSay: z.string().min(1).max(260)
+  }),
+  z.object({
+    kind: z.literal('cue:trigger'),
+    cueId: z.string().min(1)
   }),
   z.object({
     kind: z.literal('ai:ask'),
     question: z.string().min(1).max(500),
     mode: z.enum(['context', 'screen', 'search']).default('context'),
     limitToCurrentCall: z.boolean().default(true)
+  }),
+  z.object({
+    kind: z.literal('locale:set'),
+    locale: z.enum(['he', 'en'])
+  }),
+  z.object({
+    kind: z.literal('app:quit-to-tray')
+  }),
+  z.object({
+    kind: z.literal('app:quit-completely')
   })
 ]);
 export type IpcCommand = z.infer<typeof IpcCommandSchema>;

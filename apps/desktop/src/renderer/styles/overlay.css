@@ -1,0 +1,310 @@
+:root {
+  --bg-shell: hsla(220, 26%, 12%, 0.94);
+  --bg-surface: hsla(220, 23%, 16%, 0.96);
+  --bg-elevated: hsla(220, 20%, 21%, 0.92);
+  --border-subtle: hsla(217, 19%, 30%, 0.65);
+  --border-strong: hsla(215, 22%, 40%, 0.85);
+  --text-primary: hsl(210, 33%, 96%);
+  --text-secondary: hsl(215, 18%, 74%);
+  --text-muted: hsl(215, 14%, 58%);
+  --accent-primary: hsl(204, 88%, 53%);
+  --accent-primary-fg: hsl(222, 47%, 9%);
+  --accent-primary-tint: hsla(204, 88%, 53%, 0.14);
+  --status-success: hsl(152, 68%, 46%);
+  --status-success-tint: hsla(152, 68%, 46%, 0.15);
+  --status-warning: hsl(38, 92%, 54%);
+  --status-warning-tint: hsla(38, 92%, 54%, 0.16);
+  --status-danger: hsl(0, 78%, 58%);
+  --status-danger-tint: hsla(0, 78%, 58%, 0.16);
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+  --radius-pill: 9999px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Arial', sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* אזור חיצוני שקוף המעביר לחיצות עכבר לחלון שמתחת (AC-4) */
+.overlay-backdrop {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+.overlay-shell {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+}
+
+.overlay-shell--pill {
+  border-radius: var(--radius-pill);
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 7px;
+  padding-inline: 14px;
+  gap: 10px;
+}
+
+.overlay-shell--ghost {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* סרגל עליון וידית גרירה */
+.toolbar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  background: var(--bg-surface);
+  border-block-end: 1px solid var(--border-subtle);
+  cursor: move;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--status-danger);
+  display: inline-block;
+  animation: pulseRec 1.5s ease-in-out infinite;
+}
+
+.rec-dot--idle {
+  background: var(--text-muted);
+  animation: none;
+}
+
+.rec-dot--paused {
+  background: var(--status-warning);
+  animation: none;
+}
+
+@keyframes pulseRec {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+.ltr-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* טאבים ב-CSS Logical Properties לתמיכה מלאה ב-RTL וב-LTR */
+.tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 10px;
+  background: var(--bg-surface);
+  border-block-end: 1px solid var(--border-subtle);
+  gap: 4px;
+}
+
+.tab-btn {
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-block-end: 2px solid transparent;
+  padding-block: 7px;
+  padding-inline: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-btn--active {
+  color: var(--text-primary);
+  border-block-end-color: var(--accent-primary);
+}
+
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  user-select: text;
+}
+
+/* כפתורים */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-block: 4px;
+  padding-inline: 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.btn:hover {
+  border-color: var(--border-strong);
+}
+
+.btn--primary {
+  background: var(--accent-primary);
+  color: var(--accent-primary-fg);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.btn--danger {
+  background: var(--status-danger-tint);
+  color: var(--status-danger);
+  border-color: var(--status-danger);
+}
+
+/* כרטיס הצעה חי */
+.suggestion-card {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-primary);
+  background: var(--accent-primary-tint);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.suggestion-card--warning {
+  border-color: var(--status-warning);
+  background: var(--status-warning-tint);
+}
+
+.suggestion-card--danger {
+  border-color: var(--status-danger);
+  background: var(--status-danger-tint);
+}
+
+.card-badge {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 2px;
+  padding-inline: 7px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.card-quote {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  transition: width 0.3s linear;
+}
+
+.surface-box {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.text-input {
+  width: 100%;
+  padding-block: 6px;
+  padding-inline: 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.text-input:focus {
+  outline: 1px solid var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.muted-text {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+/* נגישות: High Contrast של Windows ומצב חסכוני ללא אנימציות (סעיף 4.3) */
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot,
+  .progress-fill,
+  .btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .overlay-shell,
+  .surface-box,
+  .suggestion-card,
+  .btn {
+    border: 1px solid CanvasText;
+  }
+}

@@ -40,6 +40,9 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:rust
+
+# 5. הפעלת החלון הצף (שלב 1 — Electron + React RTL עם נתוני Mock)
+pnpm --filter @shicha/desktop start
 ```
 
 ## הוראות התקנה והרצה — macOS 13+ (Terminal / zsh)
@@ -59,6 +62,9 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:rust
+
+# 5. הפעלת החלון הצף (שלב 1 — Electron + React RTL עם נתוני Mock)
+pnpm --filter @shicha/desktop start
 ```
 
 ## עקרונות אבטחה ופרטיות (תיקון 13)
