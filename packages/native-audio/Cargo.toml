@@ -1,8 +1,8 @@
 [package]
 name = "shicha-native-audio"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Cross-platform dual-channel audio capture (Windows WASAPI + macOS Core Audio Tap / ScreenCaptureKit) for Shicha"
+description = "Cross-platform dual-channel audio capture (Windows WASAPI + macOS Core Audio Tap / ScreenCaptureKit) with WebRTC AEC3 for Shicha"
 publish = false
 
 [lib]
@@ -10,3 +10,13 @@ name = "shicha_native_audio"
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+capture-system-or-process-audio = "1.4.1"
+napi = { version = "3.17.0", default-features = false, features = ["napi4", "dyn-symbols"] }
+napi-derive = "3.8.0"
+sonora = "0.3.0"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wasapi = "0.28.0"
+
+[build-dependencies]
+napi-build = "2.3.1"

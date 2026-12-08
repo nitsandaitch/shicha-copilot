@@ -67,6 +67,27 @@ pnpm test:rust
 pnpm --filter @shicha/desktop start
 ```
 
+## אבחון לכידת שמע (שלב 2 — כלי פיתוח בלבד)
+
+> כתיבת WAV לדיסק חסומה כאשר `NODE_ENV=production` (AC-27). הכלי מיועד לפיתוח בלבד.
+
+```powershell
+# Windows (PowerShell) — בונה את מודול ה-Rust (napi-rs) ומריץ בדיקה עצמית של AEC3
+pnpm --filter @shicha/native-audio build
+pnpm --filter @shicha/native-audio diag:wav            # self-test: הדמיית רמקול + AEC3 → קובצי WAV
+pnpm --filter @shicha/native-audio diag:live           # לכידה חיה 5 שניות: mic (אני) + loopback (לקוח)
+```
+
+```bash
+# macOS 13+ — בהרצה הראשונה תופיע בקשת הרשאת מיקרופון ו-System Audio Recording (14.4+)
+# או Screen Recording (13.0–14.3, נדרשת הפעלה מחדש של האפליקציה)
+pnpm --filter @shicha/native-audio build
+pnpm --filter @shicha/native-audio diag:wav
+pnpm --filter @shicha/native-audio diag:live
+```
+
+הקבצים נכתבים לתיקייה `shicha-audio-diag` בתיקייה הזמנית של מערכת ההפעלה (או לפי `--out-dir`).
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.

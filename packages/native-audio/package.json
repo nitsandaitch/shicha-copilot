@@ -1,13 +1,20 @@
 {
   "name": "@shicha/native-audio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "shicha-audio-diag": "./dist/cli.js"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build:rust": "cargo build --release --manifest-path Cargo.toml && node ./scripts/copy-native-addon.mjs",
+    "build:ts": "tsc -p tsconfig.json",
+    "build": "pnpm build:rust && pnpm build:ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "diag:wav": "node ./dist/cli.js --self-test",
+    "diag:live": "node ./dist/cli.js --live --seconds 5"
   },
   "dependencies": {
     "@shicha/shared": "workspace:*"

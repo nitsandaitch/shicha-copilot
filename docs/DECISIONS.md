@@ -20,3 +20,10 @@
 | **D-007** | ניהול פוקוס דינמי (Non-activating window + Ask AI input) | החלון הצף נוצר עם `focusable: false` ונפתח עם `showInactive()` כדי שלחיצה על כפתורים/כרטיסים לעולם לא תגנוב פוקוס מהסופטפון או ה-CRM. רק כאשר המשתמש לוחץ על שדה ההקלדה ב-Ask AI (או מפעיל `Ctrl+Shift+Enter`), מופעל `setFocusable(true)` זמנית עד `blur` או סגירת הפאנל, תוך החזרת `setAlwaysOnTop(true, 'screen-saver')`. | עמידה מלאה ב-AC-3 וסעיף 4.3 ללא צורך ב-native C++ window hook בשלב 1. |
 | **D-008** | גרירת חלון עם `focusable: false` ו-Click-through | גרירה מבוססת Pointer Events על ידית הסרגל (`window:move-by` מאומת ב-Zod עם הצמדה `Snap` של 16px לקצוות ה-`workArea` ושמירת מיקום לפי `display.id`), במקום `-webkit-app-region: drag` שעלול להפעיל חלון או להיחסם במצב `focusable: false`. | מאפשר גרירה חלקה, Snap לקצה המסך ושמירת מיקום רב-מסכים (DPI שונה) מבלי לגנוב פוקוס (סעיף 4.3). |
 | **D-009** | יצירת אייקוני Tray דינמיים בזיכרון | יצירת באפרים של RGBA (`nativeImage.createFromBitmap`) עבור 4 מצבי ה-Tray (אפור/ירוק/צהוב/אדום) ללא תלות בקובצי אייקון בינאריים חיצוניים בשלב הפיתוח. | מונע כשלי טעינת קבצים בין Windows/macOS/Linux ומבטיח חיווי צבע מיידי במגש המערכת (סעיף 4.8, AC-7). |
+
+## שלב 2 — לכידת אודיו נייטיבית
+
+| מזהה | נושא | החלטה | נימוק והתאמה ל-PRD |
+|---|---|---|---|
+| **D-010** | WebRTC AEC3 ב-Rust טהור (`sonora`) | שימוש בחבילת `sonora` (`v0.3.0`) למימוש WebRTC AEC3, סינון רעשים (NS), בקרת עוצמה (AGC2) ו-HPF בבלוקים של 10ms המכונסים למסגרות פלט של 20ms (320 דגימות ב-16kHz PCM16 Mono). | מונע כשלי קומפילציה חוצי-פלטפורמות של C++/autotools ב-CI על Windows ו-macOS ומספק ביטול הד אקוסטי אמיתי שעומד ב-AC-10 (≥ 95% הנחתת הד). |
+| **D-011** | חסימה קשיחה של כתיבת WAV בייצור | כלי ה-CLI לאבחון (`packages/native-audio/js/cli.ts` ו-`writeDevDiagnosticWav`) בודק את `NODE_ENV` וזורק שגיאה מפורשת אם `NODE_ENV === 'production'`. | עמידה מוחלטת בכלל 6 ו-AC-27 (איסור שמירת אודיו לדיסק בייצור, תוך מתן כלי אבחון WAV במצב dev בלבד). |
