@@ -2,7 +2,8 @@ import {
   BRAND_CONFIG,
   MockLLMProvider,
   redactHebrewPII,
-  type SuggestionOutput
+  type SuggestionOutput,
+  type TranscriptEvent
 } from '@shicha/shared';
 import type {
   ActiveCardSnapshot,
@@ -310,5 +311,61 @@ export class MockOverlaySession {
       },
       ...this.askAiHistory
     ];
+  }
+
+  private repWordCount = 0;
+  private customerWordCount = 0;
+
+  public resetForLiveCall(): void {
+    this.callElapsedSeconds = 0;
+    this.repWordCount = 0;
+    this.customerWordCount = 0;
+    this.talkRatioRepPct = 50;
+    this.transcript = [];
+  }
+
+  /**
+   * קולט אירוע תמלול חי (partial או final) מה-Gateway:
+   * - מחליף שורה קיימת באותו segmentId במקום לשכפל
+   * - מתייג ערוץ rep ("אני") מול customer ("לקוח")
+   * - מחשב יחס דיבור חי ממילים סופיות
+   */
+  public upsertLiveTranscriptEvent(event: TranscriptEvent): void {
+    const cleanText = redactHebrewPII(event.text);
+    const segmentId = event.segmentId ?? `${event.channel}-${event.traceId}`;
+    const timeFormatted = formatSeconds(this.callElapsedSeconds);
+    const existingIdx = this.transcript.findIndex((line) => line.segmentId === segmentId);
+
+    const updatedLine: TranscriptLineSnapshot = {
+      id: existingIdx >= 0 ? this.transcript[existingIdx]!.id : `live_${segmentId}`,
+      segmentId,
+      channel: event.channel,
+      timeFormatted:
+        existingIdx >= 0 ? this.transcript[existingIdx]!.timeFormatted : timeFormatted,
+      text: cleanText,
+      isFinal: event.isFinal,
+      traceId: event.traceId
+    };
+
+    if (existingIdx >= 0) {
+      const next = [...this.transcript];
+      next[existingIdx] = updatedLine;
+      this.transcript = next;
+    } else {
+      this.transcript = [...this.transcript.slice(-49), updatedLine];
+    }
+
+    if (event.isFinal) {
+      const words = cleanText.split(/\s+/).filter(Boolean).length;
+      if (event.channel === 'rep') {
+        this.repWordCount += words;
+      } else {
+        this.customerWordCount += words;
+      }
+      const total = this.repWordCount + this.customerWordCount;
+      if (total > 0) {
+        this.talkRatioRepPct = Math.round((this.repWordCount / total) * 100);
+      }
+    }
   }
 }

@@ -74,12 +74,32 @@ describe('OverlayApp React Renderer — RTL, כרטיס הצעה, הגדרות �
       transcript: [
         {
           id: 't1',
+          segmentId: 'seg_1',
           channel: 'customer',
           timeFormatted: '02:01',
           text: 'זה יקר לנו כרגע.',
-          isFinal: true
+          isFinal: true,
+          traceId: 'tr_1'
+        },
+        {
+          id: 't2',
+          segmentId: 'seg_2',
+          channel: 'rep',
+          timeFormatted: '02:05',
+          text: 'בוא נבדוק את מדרגת...',
+          isFinal: false,
+          traceId: 'tr_2'
         }
       ],
+      liveTranscription: {
+        mode: 'gateway-live',
+        connected: true,
+        sttProvider: 'soniox→deepgram',
+        traceId: 'tr_live_abc',
+        latencyP50Ms: 245,
+        latencyP95Ms: 410,
+        keyterms: ['שיחה', 'מאנדיי']
+      },
       cues: [],
       askAiHistory: [],
       wrapUp: {
@@ -121,6 +141,13 @@ describe('OverlayApp React Renderer — RTL, כרטיס הצעה, הגדרות �
       'מחירון 2026.pdf'
     );
 
+    // בדיקת תמלול חי partial/final עם תיוג "אני"/"לקוח" וחביון p50
+    const transcriptBox = screen.getByTestId('live-transcript-box');
+    expect(transcriptBox.textContent).toContain('LIVE · soniox→deepgram · p50 245ms');
+    expect(screen.getByTestId('transcript-final').textContent).toContain('לקוח');
+    expect(screen.getByTestId('transcript-partial').textContent).toContain('אני');
+    expect(screen.getByTestId('transcript-partial').textContent).toContain('(חלקי...)');
+
     // בדיקת AC-3: התמקדות בשדה Ask AI מבקשת focusable=true ויציאה משחררת ל-false
     const askInput = screen.getByTestId('ask-ai-input');
     fireEvent.focus(askInput);
@@ -135,11 +162,12 @@ describe('OverlayApp React Renderer — RTL, כרטיס הצעה, הגדרות �
       focusable: false
     });
 
-    // מעבר לטאב הגדרות ובדיקת שיתוף מסך (AC-5)
+    // מעבר לטאב הגדרות ובדיקת שיתוף מסך (AC-5) ומילון מונחים
     fireEvent.click(screen.getByText('⚙'));
     expect(screen.getByTestId('screenshare-settings-box').textContent).toContain(
       'מוסתר משיתוף מסך: כן'
     );
+    expect(screen.getByTestId('keyterms-settings-box').textContent).toContain('מאנדיי');
     fireEvent.click(screen.getByText('בדוק אם אני נראה בשיתוף מסך'));
     await waitFor(() => {
       expect(checkScreenShareSpy).toHaveBeenCalledTimes(1);

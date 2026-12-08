@@ -7,7 +7,11 @@ import {
   MockLLMProvider,
   MockSTTProvider,
   OrgPolicySchema,
+  SpeechOnsetLatencyTracker,
   SuggestionOutputSchema,
+  computeWer,
+  decodeAudioFrame,
+  encodeAudioFrame,
   getDirection,
   isValidIsraeliId,
   redactHebrewPII,
@@ -115,5 +119,32 @@ describe('@shicha/shared — תצורה, סכמות, פרטיות וספקי Moc
       actionItemsHe: [{ title: 'שליחת הצעה', owner: 'נועה' }]
     });
     expect(syncRes.matchedRecordId).toBe('acc_101');
+  });
+
+  it('מקודד/מפענח מסגרות שמע בינאריות, מחשב WER בעברית (ללא ניקוד/פיסוק) ומודד חביון p50/p95 (AC-11, AC-12)', () => {
+    const pcm = new Uint8Array([10, 0, 20, 0, 30, 0, 40, 0]);
+    const encoded = encodeAudioFrame('customer', 1700000123.5, pcm);
+    const decoded = decodeAudioFrame(encoded);
+    expect(decoded.channel).toBe('customer');
+    expect(decoded.captureTsMs).toBe(1700000123.5);
+    expect(Array.from(decoded.pcm16)).toEqual(Array.from(pcm));
+
+    const werExact = computeWer('שָׁלוֹם, דָּנִיאֵל! מה נשמע?', 'שלום דניאל מה נשמע');
+    expect(werExact.wer).toBe(0);
+
+    const werOneSub = computeWer('אחד שתיים שלוש ארבע', 'אחד שתיים חמש ארבע');
+    expect(werOneSub.wer).toBe(0.25);
+
+    const tracker = new SpeechOnsetLatencyTracker();
+    tracker.onAudioFrame('customer', 0.05, 1000);
+    const lat1 = tracker.onTranscriptText('customer', 1240);
+    tracker.onAudioFrame('customer', 0.0, 1500);
+    tracker.onAudioFrame('customer', 0.0, 1950);
+    tracker.onAudioFrame('customer', 0.08, 2000);
+    const lat2 = tracker.onTranscriptText('customer', 2380);
+    expect(lat1).toBe(240);
+    expect(lat2).toBe(380);
+    expect(tracker.summary().p50Ms).toBe(240);
+    expect(tracker.summary().p95Ms).toBe(380);
   });
 });

@@ -5,6 +5,17 @@ import {
   type STTProvider
 } from '@shicha/shared';
 
+export * from './auth.js';
+export * from './config.js';
+export * from './liveSession.js';
+export * from './server.js';
+export * from './stt/sonioxProvider.js';
+export * from './stt/deepgramProvider.js';
+export * from './stt/scriptedMockProvider.js';
+export * from './stt/failoverProvider.js';
+export * from './stt/factory.js';
+export * from './eval/sttEval.js';
+
 export interface GatewayHealthStatus {
   readonly status: 'ok';
   readonly service: 'gateway';

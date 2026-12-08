@@ -49,10 +49,23 @@ export interface PlaybookFieldSnapshot {
 
 export interface TranscriptLineSnapshot {
   readonly id: string;
+  readonly segmentId?: string;
   readonly channel: 'rep' | 'customer';
   readonly timeFormatted: string;
   readonly text: string;
   readonly isFinal: boolean;
+  readonly traceId?: string;
+}
+
+export interface LiveTranscriptionSnapshot {
+  readonly mode: 'gateway-live' | 'mock-offline';
+  readonly connected: boolean;
+  readonly sttProvider: string;
+  readonly traceId?: string;
+  readonly latencyP50Ms: number | null;
+  readonly latencyP95Ms: number | null;
+  readonly keyterms: readonly string[];
+  readonly lastNoticeHe?: string;
 }
 
 export interface CueSnapshot {
@@ -103,6 +116,7 @@ export interface OverlaySnapshot {
   readonly playbook: readonly PlaybookFieldSnapshot[];
   readonly talkRatioRepPct: number;
   readonly transcript: readonly TranscriptLineSnapshot[];
+  readonly liveTranscription?: LiveTranscriptionSnapshot;
   readonly cues: readonly CueSnapshot[];
   readonly askAiHistory: readonly AskAiEntrySnapshot[];
   readonly wrapUp: WrapUpSnapshot;

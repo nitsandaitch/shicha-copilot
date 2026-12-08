@@ -15,14 +15,18 @@ export interface STTSessionConfig {
   readonly sampleRateHz: 16000;
   readonly keyterms?: readonly string[];
   readonly onTranscript: (event: TranscriptEvent) => void;
+  /** שגיאה בלתי הפיכה בזרם (ניתוק ספק, 4xx/5xx) — מפעילה failover בשכבה שמעל */
+  readonly onError?: (error: Error) => void;
+}
+
+export interface STTStream {
+  sendPcm16(chunk: Uint8Array): void;
+  close(): Promise<void>;
 }
 
 export interface STTProvider {
   readonly name: string;
-  startStream(config: STTSessionConfig): Promise<{
-    sendPcm16(chunk: Uint8Array): void;
-    close(): Promise<void>;
-  }>;
+  startStream(config: STTSessionConfig): Promise<STTStream>;
 }
 
 export interface LiveLLMRequest {

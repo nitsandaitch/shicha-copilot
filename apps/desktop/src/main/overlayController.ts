@@ -7,9 +7,11 @@ import {
 } from '@shicha/shared';
 import type {
   HotkeyRegistrationStatus,
+  LiveTranscriptionSnapshot,
   OverlaySnapshot,
   ScreenShareSelfTestResult
 } from '../shared-types.js';
+import type { LiveGatewayPort } from './gatewayClient.js';
 import { DisplayPositionStore, type DisplayWorkArea } from './positionStore.js';
 import { MockOverlaySession } from './mockOverlaySession.js';
 import {
@@ -45,6 +47,8 @@ export interface OverlayControllerOptions {
   readonly getDisplayForPoint: (point: { x: number; y: number }) => DisplayWorkArea;
   readonly positionStore?: DisplayPositionStore;
   readonly enumerateWindowSources?: CaptureSourcesEnumerator;
+  readonly liveGateway?: LiveGatewayPort;
+  readonly defaultKeyterms?: readonly string[];
   readonly onQuitCompletely?: () => void;
   readonly onSnapshotChanged?: (snapshot: OverlaySnapshot) => void;
   readonly onRequestFocusAskAi?: () => void;
@@ -53,9 +57,10 @@ export interface OverlayControllerOptions {
 }
 
 /**
- * בקר הליבה של החלון הצף (שלב 1):
+ * בקר הליבה של החלון הצף (שלב 1–3):
  * מנהל את מכונת המצבים S0..S8, חוסר גניבת פוקוס (AC-3), Click-through + Ghost (AC-4),
- * הסתרה משיתוף מסך ובדיקה עצמית (AC-5), שמירת מיקום פר-מסך, והפרדת Quit מול Quit Completely (AC-7).
+ * הסתרה משיתוף מסך ובדיקה עצמית (AC-5), שמירת מיקום פר-מסך, הפרדת Quit מול Quit Completely (AC-7),
+ * וחיבור תמלול חי דו-ערוצי מול ה-Gateway המאומת (שלב 3).
  */
 export class OverlayController {
   private readonly win: OverlayWindowPort;
@@ -64,6 +69,7 @@ export class OverlayController {
   private readonly getDisplayForPoint: (point: { x: number; y: number }) => DisplayWorkArea;
   private readonly positionStore: DisplayPositionStore;
   private readonly enumerateWindowSources: CaptureSourcesEnumerator;
+  private readonly liveGateway?: LiveGatewayPort;
   private readonly onQuitCompletely?: () => void;
   private readonly onSnapshotChanged?: (snapshot: OverlaySnapshot) => void;
   private readonly onRequestFocusAskAi?: () => void;
@@ -80,6 +86,7 @@ export class OverlayController {
   private forceConsentBanner: boolean;
   private hotkeys: readonly HotkeyRegistrationStatus[] = [];
   private lastSelfTest?: ScreenShareSelfTestResult;
+  private liveTranscription: LiveTranscriptionSnapshot;
 
   public constructor(options: OverlayControllerOptions) {
     this.win = options.window;
@@ -89,11 +96,20 @@ export class OverlayController {
     this.positionStore = options.positionStore ?? new DisplayPositionStore();
     this.enumerateWindowSources =
       options.enumerateWindowSources ?? (async () => []);
+    this.liveGateway = options.liveGateway;
     this.onQuitCompletely = options.onQuitCompletely;
     this.onSnapshotChanged = options.onSnapshotChanged;
     this.onRequestFocusAskAi = options.onRequestFocusAskAi;
     this.state = options.initialState ?? 'S1_COLLAPSED';
     this.forceConsentBanner = options.forceConsentBanner ?? true;
+    this.liveTranscription = {
+      mode: options.liveGateway ? 'gateway-live' : 'mock-offline',
+      connected: false,
+      sttProvider: options.liveGateway ? 'gateway' : 'mock-offline',
+      latencyP50Ms: null,
+      latencyP95Ms: null,
+      keyterms: options.defaultKeyterms ?? ['שיחה', 'מאנדיי', 'פיילוט', 'SLA']
+    };
   }
 
   public initializeWindow(): void {
@@ -187,21 +203,30 @@ export class OverlayController {
           throw new Error('מדיניות הארגון מחייבת אישור הודעת הסכמה לפני תחילת האזנה');
         }
         this.isRecording = true;
+        if (this.liveGateway) {
+          this.session.resetForLiveCall();
+          await this.startLiveGatewaySession();
+        }
         this.transitionTo('S4_LIVE_EXPANDED');
         break;
 
       case 'session:pause':
         this.isRecording = false;
+        await this.stopLiveGatewaySession();
         this.transitionTo('S5_PAUSED');
         break;
 
       case 'session:resume':
         this.isRecording = true;
+        if (this.liveGateway) {
+          await this.startLiveGatewaySession();
+        }
         this.transitionTo('S4_LIVE_EXPANDED');
         break;
 
       case 'session:stop':
         this.isRecording = false;
+        await this.stopLiveGatewaySession();
         this.transitionTo('S6_WRAP_UP');
         break;
 
@@ -286,6 +311,13 @@ export class OverlayController {
         this.locale = cmd.locale;
         break;
 
+      case 'stt:set-keyterms':
+        this.liveTranscription = {
+          ...this.liveTranscription,
+          keyterms: Array.from(new Set(cmd.keyterms.map((t) => t.trim()).filter(Boolean)))
+        };
+        break;
+
       case 'app:quit-to-tray':
         // סעיף 4.2 ו-AC-7: Quit רגיל מסתיר ל-Tray (וההקלטה ממשיכה אם הייתה פעילה!)
         this.transitionTo('S0_HIDDEN_TRAY');
@@ -293,6 +325,7 @@ export class OverlayController {
 
       case 'app:quit-completely':
         this.isRecording = false;
+        await this.stopLiveGatewaySession();
         this.onQuitCompletely?.();
         break;
     }
@@ -313,9 +346,13 @@ export class OverlayController {
   public toggleRecordingFromHotkeyOrTray(): void {
     if (this.isRecording) {
       this.isRecording = false;
+      void this.stopLiveGatewaySession();
       this.transitionTo('S5_PAUSED');
     } else {
       this.isRecording = true;
+      if (this.liveGateway) {
+        void this.startLiveGatewaySession();
+      }
       this.transitionTo('S4_LIVE_EXPANDED');
     }
   }
@@ -333,9 +370,90 @@ export class OverlayController {
   public triggerPanic(): void {
     // סעיף 4.7: Panic — הסתר מיד והשהה הקלטה
     this.isRecording = false;
+    void this.stopLiveGatewaySession();
     this.setGhostMode(false);
     this.setInputFocusable(false);
     this.transitionTo('S0_HIDDEN_TRAY');
+  }
+
+  private async startLiveGatewaySession(): Promise<void> {
+    if (!this.liveGateway || this.liveGateway.isActive()) {
+      return;
+    }
+    try {
+      await this.liveGateway.start(
+        {
+          language: this.locale,
+          keyterms: this.liveTranscription.keyterms,
+          consentConfirmed: true,
+          platform: this.platform
+        },
+        {
+          onReady: ({ traceId, sttProvider }) => {
+            this.liveTranscription = {
+              ...this.liveTranscription,
+              mode: 'gateway-live',
+              connected: true,
+              sttProvider,
+              traceId,
+              lastNoticeHe: undefined
+            };
+            this.emitSnapshot();
+          },
+          onTranscript: (event, clientLatency) => {
+            this.session.upsertLiveTranscriptEvent(event);
+            this.liveTranscription = {
+              ...this.liveTranscription,
+              latencyP50Ms: clientLatency.p50Ms,
+              latencyP95Ms: clientLatency.p95Ms
+            };
+            this.emitSnapshot();
+          },
+          onFailover: (noticeHe, toProvider) => {
+            this.liveTranscription = {
+              ...this.liveTranscription,
+              sttProvider: toProvider,
+              lastNoticeHe: noticeHe
+            };
+            this.emitSnapshot();
+          },
+          onError: (messageHe, fatal) => {
+            this.liveTranscription = {
+              ...this.liveTranscription,
+              connected: fatal ? false : this.liveTranscription.connected,
+              lastNoticeHe: messageHe
+            };
+            this.emitSnapshot();
+          },
+          onDisconnected: (reasonHe) => {
+            this.liveTranscription = {
+              ...this.liveTranscription,
+              connected: false,
+              lastNoticeHe: reasonHe
+            };
+            this.emitSnapshot();
+          }
+        }
+      );
+    } catch (err) {
+      this.liveTranscription = {
+        ...this.liveTranscription,
+        connected: false,
+        lastNoticeHe: `תמלול חי לא זמין (${err instanceof Error ? err.message : 'שגיאת חיבור'}) — עובד במצב Mock`
+      };
+      this.emitSnapshot();
+    }
+  }
+
+  private async stopLiveGatewaySession(): Promise<void> {
+    if (!this.liveGateway) {
+      return;
+    }
+    await this.liveGateway.stop().catch(() => undefined);
+    this.liveTranscription = {
+      ...this.liveTranscription,
+      connected: false
+    };
   }
 
   public async runSelfTest(): Promise<ScreenShareSelfTestResult> {
@@ -466,6 +584,7 @@ export class OverlayController {
       playbook: this.session.playbook,
       talkRatioRepPct: this.session.talkRatioRepPct,
       transcript: this.session.transcript,
+      liveTranscription: this.liveTranscription,
       cues: this.session.cues,
       askAiHistory: this.session.askAiHistory,
       wrapUp: this.session.wrapUp

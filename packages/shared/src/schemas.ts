@@ -66,7 +66,9 @@ export const TranscriptEventSchema = z.object({
   text: z.string(),
   isFinal: z.boolean(),
   timestampMs: z.number().nonnegative(),
-  traceId: z.string().min(1)
+  traceId: z.string().min(1),
+  /** מזהה סגמנט (משפט) — עדכוני partial מחליפים את אותה שורה עד שמגיע final */
+  segmentId: z.string().min(1).optional()
 });
 export type TranscriptEvent = z.infer<typeof TranscriptEventSchema>;
 
@@ -171,6 +173,10 @@ export const IpcCommandSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('locale:set'),
     locale: z.enum(['he', 'en'])
+  }),
+  z.object({
+    kind: z.literal('stt:set-keyterms'),
+    keyterms: z.array(z.string().min(1).max(60)).max(200)
   }),
   z.object({
     kind: z.literal('app:quit-to-tray')

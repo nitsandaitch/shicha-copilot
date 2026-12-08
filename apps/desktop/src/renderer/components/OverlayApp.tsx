@@ -637,30 +637,85 @@ export function OverlayApp(): React.JSX.Element {
                 </div>
               </section>
 
-              {/* Live Transcript (Mock in Stage 1) */}
-              <section className="surface-box">
-                <strong>תמלול חי (Mock · לחיצה להעתקה)</strong>
-                {snapshot.transcript.slice(-4).map((line) => (
-                  <div
-                    key={line.id}
-                    style={{ fontSize: 12, cursor: 'pointer' }}
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(line.text);
-                    }}
+              {/* Live Transcript (Partial / Final + אני / לקוח + Latency + trace_id) */}
+              <section className="surface-box" data-testid="live-transcript-box">
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 6
+                  }}
+                >
+                  <strong>
+                    תמלול חי{' '}
+                    <span className="muted-text" style={{ fontWeight: 400, fontSize: 11 }}>
+                      (לחיצה להעתקה)
+                    </span>
+                  </strong>
+                  <span
+                    className="ltr-num muted-text"
+                    style={{ fontSize: 11 }}
+                    title={snapshot.liveTranscription?.traceId ?? 'mock-session'}
                   >
-                    <strong
+                    {snapshot.liveTranscription?.connected
+                      ? `LIVE · ${snapshot.liveTranscription.sttProvider}`
+                      : snapshot.liveTranscription?.sttProvider ?? 'mock-offline'}
+                    {snapshot.liveTranscription?.latencyP50Ms !== null &&
+                    snapshot.liveTranscription?.latencyP50Ms !== undefined
+                      ? ` · p50 ${Math.round(snapshot.liveTranscription.latencyP50Ms)}ms`
+                      : ''}
+                  </span>
+                </div>
+                {snapshot.liveTranscription?.lastNoticeHe ? (
+                  <div
+                    role="status"
+                    style={{ fontSize: 11, color: 'var(--status-warning)' }}
+                  >
+                    {snapshot.liveTranscription.lastNoticeHe}
+                  </div>
+                ) : null}
+                {snapshot.transcript.length === 0 ? (
+                  <div className="muted-text" style={{ fontSize: 12 }}>
+                    ממתין לדיבור בערוצי מיקרופון (אני) ושמע מערכת (לקוח)...
+                  </div>
+                ) : (
+                  snapshot.transcript.slice(-6).map((line) => (
+                    <div
+                      key={line.id}
+                      data-testid={line.isFinal ? 'transcript-final' : 'transcript-partial'}
                       style={{
-                        color:
-                          line.channel === 'customer'
-                            ? 'var(--accent-primary)'
-                            : 'var(--status-success)'
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        opacity: line.isFinal ? 1 : 0.78,
+                        fontStyle: line.isFinal ? 'normal' : 'italic'
+                      }}
+                      title={line.traceId ? `trace: ${line.traceId}` : undefined}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(line.text);
                       }}
                     >
-                      {line.channel === 'customer' ? 'לקוח' : 'אני'}
-                    </strong>{' '}
-                    <span className="ltr-num muted-text">{line.timeFormatted}</span>: {line.text}
-                  </div>
-                ))}
+                      <strong
+                        style={{
+                          color:
+                            line.channel === 'customer'
+                              ? 'var(--accent-primary)'
+                              : 'var(--status-success)'
+                        }}
+                      >
+                        {line.channel === 'customer' ? 'לקוח' : 'אני'}
+                      </strong>{' '}
+                      <span className="ltr-num muted-text">{line.timeFormatted}</span>
+                      {!line.isFinal ? (
+                        <span className="muted-text" style={{ fontSize: 10 }}>
+                          {' '}
+                          (חלקי...)
+                        </span>
+                      ) : null}
+                      : {line.text}
+                    </div>
+                  ))
+                )}
               </section>
             </>
           )}

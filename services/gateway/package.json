@@ -1,13 +1,26 @@
 {
   "name": "@shicha/gateway",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node ./dist/bin.js",
+    "dev": "tsx ./src/bin.ts",
+    "eval:stt": "node -e \"import('./dist/eval/sttEval.js').then(m => m.runHebrewSttMiniEval()).then(r => console.log(JSON.stringify(r, null, 2)))\""
   },
   "dependencies": {
-    "@shicha/shared": "workspace:*"
+    "@fastify/websocket": "^11.3.8",
+    "@shicha/shared": "workspace:*",
+    "fastify": "^5.12.8",
+    "jose": "^5.10.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15"
   }
 }

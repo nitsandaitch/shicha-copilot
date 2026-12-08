@@ -14,6 +14,16 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND_CONFIG } from '@shicha/shared';
+import {
+  isNativeAddonLoaded,
+  MockAudioCapture,
+  NativeAudioCapture
+} from '@shicha/native-audio';
+import {
+  DesktopLiveGatewayBridge,
+  fetchDevGatewayToken,
+  type LiveGatewayPort
+} from './gatewayClient.js';
 import { GlobalHotkeyManager } from './hotkeyManager.js';
 import {
   dispatchScreenShareSelfTest,
@@ -122,12 +132,40 @@ async function bootstrapOverlayApp(): Promise<void> {
   const positionFile = path.join(app.getPath('userData'), 'overlay-positions.json');
   const positionStore = new DisplayPositionStore(positionFile);
 
+  const gatewayWsUrl =
+    process.env['SHICHA_GATEWAY_WS_URL'] ?? process.env['GATEWAY_PUBLIC_WS_URL'];
+  const gatewayHttpUrl =
+    process.env['SHICHA_GATEWAY_HTTP_URL'] ??
+    process.env['GATEWAY_PUBLIC_HTTP_URL'] ??
+    'http://localhost:4000';
+
+  let liveGateway: LiveGatewayPort | undefined;
+  if (gatewayWsUrl) {
+    const capture =
+      process.env['SHICHA_AUDIO_MOCK'] === '1' || !isNativeAddonLoaded()
+        ? new MockAudioCapture()
+        : new NativeAudioCapture();
+    liveGateway = new DesktopLiveGatewayBridge({
+      wsUrl: gatewayWsUrl,
+      httpBaseUrl: gatewayHttpUrl,
+      capture,
+      getToken: async () => {
+        const envToken = process.env['SHICHA_GATEWAY_TOKEN'];
+        if (envToken) {
+          return envToken;
+        }
+        return fetchDevGatewayToken(gatewayHttpUrl);
+      }
+    });
+  }
+
   controller = new OverlayController({
     window: mainWindow,
     platform,
     osMajorOrBuild: detectOsBuildOrMajor(platform),
     initialState: 'S4_LIVE_EXPANDED',
     positionStore,
+    liveGateway,
     getDisplayForPoint: (pt) => screen.getDisplayNearestPoint(pt),
     enumerateWindowSources: async () => {
       const sources = await desktopCapturer.getSources({ types: ['window'] });

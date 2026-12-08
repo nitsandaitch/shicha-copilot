@@ -88,6 +88,38 @@ pnpm --filter @shicha/native-audio diag:live
 
 הקבצים נכתבים לתיקייה `shicha-audio-diag` בתיקייה הזמנית של מערכת ההפעלה (או לפי `--out-dir`).
 
+## שרת Gateway ותמלול חי (שלב 3)
+
+```powershell
+# Windows (PowerShell) — טרמינל 1: הפעלת ה-Gateway (ברירת מחדל STT_PROVIDER=mock)
+pnpm --filter @shicha/gateway build
+pnpm --filter @shicha/gateway start
+
+# Windows (PowerShell) — טרמינל 2: הפעלת החלון הצף מחובר ל-Gateway
+$env:SHICHA_GATEWAY_WS_URL="ws://127.0.0.1:4000/ws/live"
+$env:SHICHA_GATEWAY_HTTP_URL="http://127.0.0.1:4000"
+pnpm --filter @shicha/desktop start
+
+# הרצת הערכת AC-11 / AC-12 על סט העברית הקטן
+pnpm --filter @shicha/gateway eval:stt
+```
+
+```bash
+# macOS 13+ (zsh) — טרמינל 1: הפעלת ה-Gateway
+pnpm --filter @shicha/gateway build
+pnpm --filter @shicha/gateway start
+
+# macOS 13+ (zsh) — טרמינל 2: הפעלת החלון הצף מחובר ל-Gateway
+SHICHA_GATEWAY_WS_URL=ws://127.0.0.1:4000/ws/live \
+SHICHA_GATEWAY_HTTP_URL=http://127.0.0.1:4000 \
+pnpm --filter @shicha/desktop start
+
+# הרצת הערכת AC-11 / AC-12 על סט העברית הקטן
+pnpm --filter @shicha/gateway eval:stt
+```
+
+להפעלה מול ספקי אמת, הגדירו ב-`.env` בצד השרת בלבד `STT_PROVIDER=soniox`, `SONIOX_API_KEY=...`, וגיבוי `STT_FALLBACK_PROVIDER=deepgram`, `DEEPGRAM_API_KEY=...`.
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.

@@ -69,6 +69,17 @@ export function SettingsView({ snapshot }: Props): React.JSX.Element {
         </div>
       </section>
 
+      {/* מילון מונחים לתמלול (Soniox context.terms / Deepgram keyterm) */}
+      <section className="surface-box" data-testid="keyterms-settings-box">
+        <div style={{ fontWeight: 700 }}>מילון מונחים לתמלול (Keyterms)</div>
+        <div className="muted-text" style={{ fontSize: 11 }}>
+          מונחי מוצר, מתחרים ומונחי תעשייה המועברים לספק ה-STT לשיפור דיוק בעברית/אנגלית:
+        </div>
+        <div style={{ fontSize: 12 }}>
+          {(snapshot.liveTranscription?.keyterms ?? []).join(' · ') || 'ללא מונחים מוגדרים'}
+        </div>
+      </section>
+
       {/* דוח רישום קיצורי מקשים גלובליים והתנגשויות (סעיף 4.7, AC-6) */}
       <section className="surface-box">
         <div style={{ fontWeight: 700 }}>קיצורי מקשים גלובליים (לפי קוד מקש פיזי)</div>
