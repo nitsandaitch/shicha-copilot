@@ -1,0 +1,2523 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>«שיחה» — אב-טיפוס אינטראקטיבי: חלון צף + לוח בקרה</title>
+  <meta name="description" content="אב-טיפוס אינטראקטיבי בעברית מלאה ו-RTL עבור עוזר מכירות AI בזמן אמת בחלון צף ולוח בקרה ארגוני" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+    }
+    .surface-tint-primary {
+      background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+      border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+    }
+    .surface-tint-success {
+      background-color: color-mix(in srgb, var(--success) 13%, transparent);
+      border-color: color-mix(in srgb, var(--success) 35%, transparent);
+    }
+    .surface-tint-warning {
+      background-color: color-mix(in srgb, var(--warning) 14%, transparent);
+      border-color: color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+    .surface-tint-error {
+      background-color: color-mix(in srgb, var(--error) 13%, transparent);
+      border-color: color-mix(in srgb, var(--error) 36%, transparent);
+    }
+    .surface-muted {
+      background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+    }
+    .surface-muted-hover:hover {
+      background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
+    }
+    .overlay-glass {
+      background-color: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 16px 40px -10px color-mix(in srgb, var(--foreground) 22%, transparent);
+    }
+    .ghost-mode {
+      opacity: 0.55 !important;
+      pointer-events: none !important;
+    }
+    .desktop-stage-bg {
+      background-color: color-mix(in srgb, var(--sidebar) 65%, var(--background));
+      background-image: radial-gradient(
+        circle at 85% 15%,
+        color-mix(in srgb, var(--primary) 8%, transparent),
+        transparent 55%
+      );
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.86); }
+    }
+    .rec-pulse {
+      animation: pulseDot 1.5s ease-in-out infinite;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-card {
+      animation: fadeSlideIn 0.22s ease-out;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex flex-col">
+
+  <!-- Top Prototype Navigation Header -->
+  <header class="sticky top-0 z-40 bg-[var(--card)] border-b border-[var(--border)] px-3 sm:px-6 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">
+          ש
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate" id="brand-title">«שיחה» · עוזר מכירות AI בזמן אמת</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded text-xs font-medium surface-tint-primary text-[var(--primary)] border">
+              אב-טיפוס RTL · v1.0
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate hidden sm:block" id="brand-subtitle">
+            Windows + macOS · הפרדת ערוצים מקומית ללא בוט · תאימות תיקון 13
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Mode Switcher: Overlay Simulator vs Web Dashboard -->
+      <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+        <nav class="inline-flex rounded-lg p-1 surface-muted border border-[var(--border)] overflow-x-auto max-w-full" aria-label="מעבר תצוגה ראשית">
+          <button
+            id="nav-mode-overlay"
+            onclick="switchMainMode('overlay')"
+            class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)]"
+          >
+            חלון צף (סימולטור דסקטופ)
+          </button>
+          <button
+            id="nav-mode-dashboard"
+            onclick="switchMainMode('dashboard')"
+            class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          >
+            לוח בקרה ואדמין (Web)
+          </button>
+        </nav>
+
+        <button
+          id="btn-toggle-dir"
+          onclick="toggleLanguageDir()"
+          title="בדיקת i18n וכיווניות עברית / אנגלית"
+          class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover shrink-0"
+        >
+          <span id="lang-badge">HE · RTL</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Toast Notification -->
+  <div id="global-toast" class="fixed bottom-4 start-4 z-50 hidden max-w-sm rounded-lg bg-[var(--card)] border border-[var(--border)] px-3.5 py-2.5 shadow-lg text-xs flex items-center gap-2.5 animate-card">
+    <span class="w-2 h-2 rounded-full bg-[var(--success)] shrink-0"></span>
+    <span id="global-toast-text" class="font-medium"></span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: FLOATING COPILOT DESKTOP SIMULATOR (PRD SECTION 4 & 9)        -->
+  <!-- ===================================================================== -->
+  <main id="view-overlay" class="flex-1 flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 gap-4">
+
+    <!-- Simulator Controls Bar -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-3" aria-label="פקדי סימולטור">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- State Machine S0-S8 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full" role="tablist" aria-label="מצבי חלון S0 עד S8">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)] me-1 shrink-0">מכונת מצבים:</span>
+          <button onclick="setOverlayState('S0')" data-state-btn="S0" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S0 מוסתר/Tray</button>
+          <button onclick="setOverlayState('S1')" data-state-btn="S1" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S1 סרגל מכווץ</button>
+          <button onclick="setOverlayState('S2')" data-state-btn="S2" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S2 זוהתה שיחה</button>
+          <button onclick="setOverlayState('S3')" data-state-btn="S3" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S3 חי קומפקטי</button>
+          <button onclick="setOverlayState('S4')" data-state-btn="S4" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S4 חי מורחב</button>
+          <button onclick="setOverlayState('S5')" data-state-btn="S5" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S5 מושהה</button>
+          <button onclick="setOverlayState('S6')" data-state-btn="S6" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S6 סיכום (Wrap-up)</button>
+          <button onclick="setOverlayState('S7')" data-state-btn="S7" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S7 שגיאת שמע</button>
+          <button onclick="setOverlayState('S8')" data-state-btn="S8" class="state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap">S8 אונבורדינג</button>
+        </div>
+
+        <!-- Mobile collapse toggle for extra triggers -->
+        <button
+          id="btn-toggle-sim-tools"
+          onclick="toggleSimTools()"
+          class="sm:hidden px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium surface-muted"
+        >
+          כלי בדיקה וטריגרים ▾
+        </button>
+      </div>
+
+      <!-- Second Row: Live Call Script Player + Triggers + OS & Screen-Share Modes -->
+      <div id="sim-tools-drawer" class="hidden sm:flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--card-border)]">
+        <!-- Call Simulation Controls -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            id="btn-auto-play"
+            onclick="toggleAutoSimulation()"
+            class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold flex items-center gap-1.5"
+          >
+            <span id="auto-play-icon">▶</span>
+            <span id="auto-play-label">הפעל שיחה חיה</span>
+          </button>
+          <button
+            id="btn-next-turn"
+            onclick="stepConversationTurn()"
+            class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover"
+          >
+            הבא בתסריט (<span id="turn-counter" dir="ltr">2/8</span>)
+          </button>
+
+          <span class="text-xs text-[var(--muted-foreground)] ms-1">טריגר מיידי:</span>
+          <button onclick="fireScenarioTrigger('objection')" class="px-2 py-1 rounded-md text-xs border border-[var(--border)] surface-muted-hover">התנגדות מחיר</button>
+          <button onclick="fireScenarioTrigger('doc_answer')" class="px-2 py-1 rounded-md text-xs border border-[var(--border)] surface-muted-hover">תשובה ממסמך</button>
+          <button onclick="fireScenarioTrigger('guardrail_trap')" class="px-2 py-1 rounded-md text-xs border surface-tint-warning text-[var(--warning)] font-medium">מלכודת מידע חסר (AC-15)</button>
+          <button onclick="fireScenarioTrigger('listen_more')" class="px-2 py-1 rounded-md text-xs border border-[var(--border)] surface-muted-hover">דיבור יתר &gt;65%</button>
+          <button onclick="fireScenarioTrigger('pii_redaction')" class="px-2 py-1 rounded-md text-xs border border-[var(--border)] surface-muted-hover">הסתרת PII</button>
+        </div>
+
+        <!-- OS & Window Protection Controls -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex rounded-lg p-0.5 surface-muted border border-[var(--border)] text-xs">
+            <button id="os-btn-win" onclick="setSimulatedOS('win')" class="px-2 py-1 rounded font-medium bg-[var(--card)] text-[var(--foreground)]">Windows 11</button>
+            <button id="os-btn-mac" onclick="setSimulatedOS('mac')" class="px-2 py-1 rounded font-medium text-[var(--muted-foreground)]">macOS 15+</button>
+          </div>
+
+          <button
+            id="btn-ghost-toggle"
+            onclick="toggleGhostMode()"
+            title="קיצור מקלדת: Ctrl+Shift+G"
+            class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover"
+          >
+            Ghost (Click-through): <span id="ghost-status">כבוי</span>
+          </button>
+
+          <button
+            id="btn-screenshare-check"
+            onclick="openScreenShareTestModal()"
+            class="px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover"
+          >
+            בדוק אם אני נראה בשיתוף
+          </button>
+
+          <button
+            id="btn-panic"
+            onclick="triggerPanic()"
+            title="קיצור מקלדת: Ctrl+Shift+X — הסתרה מידית והשהיית האזנה"
+            class="px-2.5 py-1 rounded-lg border surface-tint-error text-[var(--error)] text-xs font-semibold"
+          >
+            Panic (הסתר מיד)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Simulated Rep Desktop Environment Stage -->
+    <section
+      id="desktop-stage"
+      class="relative flex-1 min-h-[640px] rounded-2xl border border-[var(--border)] desktop-stage-bg overflow-hidden flex flex-col justify-between select-none"
+      aria-label="סביבת שולחן עבודה מדומה של הנציג"
+    >
+      <!-- Simulated Top System Bar (macOS Menu Bar / Active Focus Indicator) -->
+      <div class="flex items-center justify-between px-4 py-2 bg-[var(--card)] border-b border-[var(--border)] text-xs z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="os-topbar-label" class="font-semibold">שולחן עבודה · Windows 11 Pro (עמדת מוקד #14)</span>
+          <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded surface-tint-success text-[var(--success)] border text-xs">
+            <span>פוקוס פעיל נשמר ב-CRM</span>
+            <span dir="ltr" class="font-mono">(WS_EX_NOACTIVATE)</span>
+          </span>
+        </div>
+
+        <!-- System Tray / Menu Bar Interactive Icon (PRD 4.8) -->
+        <div class="relative">
+          <button
+            id="btn-tray-icon"
+            onclick="toggleTrayMenu()"
+            class="flex items-center gap-2 px-2.5 py-1 rounded-md border border-[var(--border)] surface-muted-hover font-medium"
+          >
+            <span id="tray-dot" class="w-2.5 h-2.5 rounded-full bg-[var(--success)]"></span>
+            <span>אייקון Tray: «שיחה»</span>
+            <span id="screenshare-pill" class="hidden sm:inline px-1.5 py-0.5 rounded text-xs surface-tint-primary text-[var(--primary)] border">
+              מוסתר משיתוף מסך: כן
+            </span>
+          </button>
+
+          <!-- Tray Context Menu -->
+          <div
+            id="tray-context-menu"
+            class="hidden absolute end-0 mt-1.5 w-56 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs"
+          >
+            <div class="px-3 py-1.5 border-b border-[var(--card-border)] text-[var(--muted-foreground)] flex justify-between">
+              <span>סטטוס סוכן</span>
+              <span id="tray-menu-status" class="font-semibold text-[var(--foreground)]">מאזין לשיחה</span>
+            </div>
+            <button onclick="toggleOverlayVisibilityFromTray()" class="w-full text-start px-3 py-2 surface-muted-hover flex justify-between">
+              <span>הצג / הסתר חלון צף</span>
+              <span dir="ltr" class="text-[var(--muted-foreground)] font-mono">Ctrl+Shift+Space</span>
+            </button>
+            <button onclick="togglePauseFromTray()" class="w-full text-start px-3 py-2 surface-muted-hover flex justify-between">
+              <span>התחל / השהה הקלטה</span>
+              <span dir="ltr" class="text-[var(--muted-foreground)] font-mono">Ctrl+Shift+L</span>
+            </button>
+            <button onclick="switchMainMode('dashboard'); toggleTrayMenu();" class="w-full text-start px-3 py-2 surface-muted-hover">
+              פתח לוח בקרה (Dashboard)
+            </button>
+            <button onclick="openScreenShareTestModal(); toggleTrayMenu();" class="w-full text-start px-3 py-2 surface-muted-hover">
+              בדוק נראות בשיתוף מסך...
+            </button>
+            <div class="my-1 border-t border-[var(--card-border)]"></div>
+            <button onclick="setOverlayState('S0'); toggleTrayMenu();" class="w-full text-start px-3 py-2 surface-muted-hover">
+              סגור למגש המערכת (Quit)
+            </button>
+            <button onclick="showToast('יציאה מלאה סגרה את התהליך והפסיקה לכידת WASAPI'); setOverlayState('S0'); toggleTrayMenu();" class="w-full text-start px-3 py-2 surface-muted-hover text-[var(--error)] font-medium">
+              יציאה לחלוטין (Quit Completely)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simulated Underlying Apps (Zoom Call + Monday CRM) to demonstrate Overlay & Click-through -->
+      <div class="flex-1 p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Underlying App 1: Active Call / Softphone Window -->
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 opacity-90">
+          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)]"></span>
+              <span class="text-xs font-bold">Zoom Workplace · שיחה פעילה</span>
+            </div>
+            <span class="px-2 py-0.5 rounded text-xs surface-tint-warning text-[var(--warning)] border font-medium">
+              את/ה משתפ/ת מסך כעת
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-lg surface-muted p-3 text-center border border-[var(--card-border)]">
+              <div class="w-10 h-10 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] mx-auto flex items-center justify-center font-bold text-xs mb-1.5">
+                דכ
+              </div>
+              <div class="text-xs font-semibold">דניאל כהן (לקוח)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">סמנכ״ל תפעול · אקמי בע״מ</div>
+              <div class="mt-1.5 text-xs text-[var(--primary)] font-medium">ערוץ Loopback פעיל</div>
+            </div>
+            <div class="rounded-lg surface-muted p-3 text-center border border-[var(--card-border)]">
+              <div class="w-10 h-10 rounded-full surface-tint-primary text-[var(--primary)] mx-auto flex items-center justify-center font-bold text-xs mb-1.5">
+                נמ
+              </div>
+              <div class="text-xs font-semibold">נועה מזרחי (אני)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">אוזניית USB · AEC3 פעיל</div>
+              <div class="mt-1.5 text-xs text-[var(--success)] font-medium">ערוץ Mic פעיל</div>
+            </div>
+          </div>
+
+          <!-- Interactive CRM strip below overlay to prove Click-through & Non-activating behavior -->
+          <div class="pt-2 border-t border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">Monday CRM · כרטיס ליד פתוח ברקע</span>
+              <span id="crm-click-counter" class="text-[var(--muted-foreground)]">לחיצות ב-CRM: 0</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              נסו להפעיל מצב <strong>Ghost</strong> או לגרור את החלון הצף מעל הכפתורים ולוודא שהעבודה ב-CRM נמשכת ללא גניבת פוקוס:
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                onclick="incrementCrmClick('סטטוס עודכן ל-משא ומתן')"
+                class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover"
+              >
+                עדכן שלב ב-CRM: משא ומתן
+              </button>
+              <button
+                onclick="incrementCrmClick('נפתחה הצעת מחיר 2026 ב-CRM')"
+                class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover"
+              >
+                פתח מחירון ב-CRM
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spacer column where the Floating Copilot sits cleanly on desktop (also freely draggable!) -->
+        <div class="lg:col-span-7 flex justify-center lg:justify-end">
+          <!-- FLOATING COPILOT OVERLAY CONTAINER -->
+          <div
+            id="floating-copilot-window"
+            class="relative z-30 w-full max-w-[400px] transition-opacity duration-200 select-text"
+            style="transform: translate(0px, 0px);"
+          >
+            <!-- Dynamic State Content Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Simulated Bottom Hotkeys Reference Strip (PRD 4.7) -->
+      <div class="px-4 py-2 bg-[var(--card)] border-t border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2 z-20">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--muted-foreground)]">
+          <span class="font-semibold text-[var(--foreground)]">קיצורי מקשים גלובליים (פעילים גם בדף זה):</span>
+          <button onclick="toggleExpandCollapseShortcut()" class="hover:text-[var(--foreground)]"><kbd dir="ltr" class="px-1.5 py-0.5 rounded surface-muted border border-[var(--border)] font-mono">Ctrl+Shift+Space</kbd> הצג/כווץ</button>
+          <button onclick="openAskAiShortcut()" class="hover:text-[var(--foreground)]"><kbd dir="ltr" class="px-1.5 py-0.5 rounded surface-muted border border-[var(--border)] font-mono">Ctrl+Shift+Enter</kbd> שאל AI</button>
+          <button onclick="toggleGhostMode()" class="hover:text-[var(--foreground)]"><kbd dir="ltr" class="px-1.5 py-0.5 rounded surface-muted border border-[var(--border)] font-mono">Ctrl+Shift+G</kbd> Ghost</button>
+          <button onclick="triggerPanic()" class="hover:text-[var(--error)]"><kbd dir="ltr" class="px-1.5 py-0.5 rounded surface-muted border border-[var(--border)] font-mono">Ctrl+Shift+X</kbd> Panic</button>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)] font-mono" dir="ltr" id="latency-telemetry">
+          p50: 1.18s · TTFT: 460ms · trace: tr_8a21
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: WEB DASHBOARD & ENTERPRISE ADMIN (PRD SECTION 5, 9.9, 10)     -->
+  <!-- ===================================================================== -->
+  <main id="view-dashboard" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4">
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+
+      <!-- Sidebar Navigation (Horizontal scrollable on mobile, vertical on desktop) -->
+      <aside class="md:col-span-3 lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 md:sticky md:top-16">
+        <div class="hidden md:block px-2.5 py-2 mb-1 border-b border-[var(--card-border)]">
+          <div class="text-xs font-bold">מוקד מכירות ישראל</div>
+          <div class="text-xs text-[var(--muted-foreground)]">תוכנית Enterprise · 65 מושבים</div>
+        </div>
+        <nav class="flex md:flex-col gap-1 overflow-x-auto" aria-label="תפריט לוח בקרה">
+          <button onclick="switchDashTab('calls')" data-dash-btn="calls" class="dash-nav-btn text-start px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap">
+            שיחות ומשוב AI
+          </button>
+          <button onclick="switchDashTab('knowledge')" data-dash-btn="knowledge" class="dash-nav-btn text-start px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap">
+            מאגר ידע ו-RAG
+          </button>
+          <button onclick="switchDashTab('cues')" data-dash-btn="cues" class="dash-nav-btn text-start px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap flex items-center justify-between gap-2">
+            <span>Instant Cues</span>
+            <span id="dash-cues-count" class="px-1.5 py-0.5 rounded surface-muted text-xs font-mono">4</span>
+          </button>
+          <button onclick="switchDashTab('playbooks')" data-dash-btn="playbooks" class="dash-nav-btn text-start px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap">
+            פלייבוקים (BANT)
+          </button>
+          <button onclick="switchDashTab('analytics')" data-dash-btn="analytics" class="dash-nav-btn text-start px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap">
+            אנליטיקת צוות
+          </button>
+          <button onclick="switchDashTab('enterprise')" data-dash-btn="enterprise" class="dash-nav-btn text-start px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap">
+            פריסה, IT ופרטיות
+          </button>
+        </nav>
+      </aside>
+
+      <!-- Dashboard Content Area -->
+      <section id="dashboard-content" class="md:col-span-9 lg:col-span-10 min-w-0 space-y-4">
+        <!-- Populated dynamically by switchDashTab() -->
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN-SHARE VISIBILITY SELF-TEST MODAL ("בדוק אם אני נראה" - 9.4)   -->
+  <!-- ===================================================================== -->
+  <div id="screenshare-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: color-mix(in srgb, var(--foreground) 45%, transparent);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl animate-card">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--card-border)] pb-3">
+        <div>
+          <h2 class="text-base font-bold">בדיקת נראות עצמית בשיתוף מסך</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">סימולציית לכידת מסך מקומית (מה שהלקוח רואה בצד השני ב-Zoom / Teams / Meet)</p>
+        </div>
+        <button onclick="closeScreenShareTestModal()" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs">✕</button>
+      </div>
+
+      <div id="screenshare-modal-body" class="space-y-3 text-xs">
+        <!-- Dynamic OS-accurate honesty check -->
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-[var(--card-border)]">
+        <button onclick="closeScreenShareTestModal()" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+          הבנתי, סגור בדיקה
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CENTRAL APPLICATION STATE (Shared between Floating Overlay & Web Dashboard)
+    // =========================================================================
+    const state = {
+      mainMode: 'overlay',       // 'overlay' | 'dashboard'
+      dashTab: 'calls',          // 'calls' | 'knowledge' | 'cues' | 'playbooks' | 'analytics' | 'enterprise'
+      langDir: 'rtl',
+      os: 'win',                 // 'win' | 'mac'
+      overlayState: 'S4',        // 'S0' .. 'S8'
+      expandedTab: 'insights',   // 'insights' | 'ask_ai' | 'cues'
+      ghostMode: false,
+      consentChecked: true,
+      callSeconds: 252,          // 04:12
+      autoSimTimer: null,
+      cardCountdown: 10,
+      cardHoverFrozen: false,
+      cardPinned: false,
+      crmClicks: 0,
+      onboardingStep: 1,
+      audioTestPassed: false,
+      followupChannel: 'whatsapp', // 'whatsapp' | 'email'
+      followupTone: 'friendly',    // 'professional' | 'friendly' | 'concise'
+      crmSynced: false,
+      talkRatioRep: 58,
+      turnIndex: 2,
+
+      // Current Live Suggestion Card (Section 4.5 & 6.4.5)
+      activeCard: {
+        id: 'card_1',
+        type: 'objection',
+        badge: 'התנגדות מחיר',
+        title_he: 'התנגדות מחיר מול תקציב רבעוני',
+        text_he: '״אני מבינה לגמרי. כדי שאדייק — זה חורג מהתקציב שהגדרתם לרבעון, או שחשוב לכם קודם לראות את החזר ההשקעה על 60 הנציגים?״',
+        rationale_he: 'הלקוח ציין שהמחיר למושב יקר כרגע; מומלץ להפריד בין מגבלת תקציב לבין תפיסת ערך ולציין הנחת כמות.',
+        source: 'מחירון ארגוני 2026.pdf · עמ׳ 3 (מדרגת Team 50+)',
+        isUngroundedWarning: false,
+        feedback: null
+      },
+
+      // Live BANT Playbook State (Section 4.6 & 6)
+      playbook: [
+        { key: 'budget', label: 'תקציב (Budget)', filled: true, value: '~12,000 ₪ שנתי נוכחי', evidence: 'דניאל: "יש לנו סביב 12 אלף שקל שהקצינו לזה"', recommendedQ: 'מה טווח התקציב שהגדרתם לפתרון למוקד?' },
+        { key: 'timing', label: 'לו״ז (Timing)', filled: true, value: 'לפני חידוש רבעון Q1', evidence: 'דניאל: "רוצים לעלות לאוויר לפני גיוס המחזור בינואר"', recommendedQ: 'מתי תרצו שהנציגים יתחילו לעבוד עם הכלי?' },
+        { key: 'authority', label: 'סמכות (Authority)', filled: false, value: '', evidence: '', recommendedQ: 'מי עוד מלבדך צריך לאשר את ההתקנה מבחינת IT ואבטחת מידע?' },
+        { key: 'need', label: 'צורך וכאב (Need)', filled: false, value: '', evidence: '', recommendedQ: 'כמה זמן לוקח היום לנציג חדש במוקד להגיע ליעד סגירה?' }
+      ],
+
+      // Live Transcript Lines
+      transcript: [
+        { speaker: 'rep', time: '03:18', text: 'ראינו שבמוקדים של 60 נציגים החיסכון בסיכום שיחה ל-Monday חוסך כ-3 דקות לשיחה.' },
+        { speaker: 'customer', time: '03:49', text: 'תשמעי נועה, הפתרון נראה אחלה ב-Demo, אבל 220 שקל למושב זה יקר לנו כרגע. יש לנו סביב 12 אלף שקל שהקצינו לזה לפני גיוס המחזור בינואר.' }
+      ],
+      partialTranscript: 'ואני גם צריך לבדוק מול מנהלת ה-IT שלנו איך מתקינים את זה בשקט...',
+
+      // scripted turns for live call simulation
+      scriptTurns: [
+        {
+          speaker: 'customer',
+          time: '04:18',
+          text: 'הבעיה המרכזית שלנו היא שנציגים חדשים נתקעים מול התנגדויות מחיר ושוכחים לשאול מי מקבל ההחלטות.',
+          talkRep: 52,
+          playbookUpdate: { key: 'need', value: 'קיצור חפיפת נציגים ומענה להתנגדויות', evidence: 'דניאל: "נציגים חדשים נתקעים מול התנגדויות"' },
+          card: {
+            type: 'buying_signal',
+            badge: 'אות קנייה + כאב מזוהה',
+            title_he: 'כאב חפיפה זוהה — העמיקי לכימות ROI',
+            text_he: '״כמה נציגים חדשים אתם קולטים ברבעון, וכמה שיחות ביום כל אחד מנהל? נוכל לחשב יחד את החיסכון המדויק.״',
+            source: 'פלייבוק התנגדויות ומיתוג.md · סעיף 2',
+            isUngroundedWarning: false
+          }
+        },
+        {
+          speaker: 'rep',
+          time: '04:40',
+          text: 'מדהים, בתוכנית Team ל-50 מושבים ומעלה המחיר יורד ל-134 ש״ח למושב כולל הנחת כמות, ויש פיילוט של 30 יום ל-10 נציגים בלי התחייבות.',
+          talkRep: 59,
+          card: null
+        },
+        {
+          speaker: 'customer',
+          time: '05:05',
+          text: 'מעניין. תגידי, מנהלת ה-IT שלנו רונית תאשר רק אם אפשר לפרוס ב-Intune בלי דרייברים, ואנחנו חייבים לדעת אם האודיו נשמר בענן.',
+          talkRep: 54,
+          playbookUpdate: { key: 'authority', value: 'דניאל (תפעול) + רונית (מנהלת IT)', evidence: 'דניאל: "מנהלת ה-IT שלנו רונית תאשר רק אם..."' },
+          card: {
+            type: 'doc_answer',
+            badge: 'תשובה ממסמך אבטחה',
+            title_he: 'פריסת MSI שקטה + אפס אחסון אודיו',
+            text_he: '״אין צורך בדרייבר — יש מתקין MSI שקט ל-Intune, והאודיו מוזרם לתמלול בלבד ולעולם לא נשמר בדיסק או בענן.״',
+            source: 'מדיניות SLA ואבטחה.pdf · עמ׳ 2',
+            isUngroundedWarning: false
+          }
+        },
+        {
+          speaker: 'customer',
+          time: '05:32',
+          text: 'ומה לגבי פיצוי כספי אוטומטי בחוזה אם ה-SLA יורד מתחת ל-99.99% בחודש מסוים?',
+          talkRep: 50,
+          card: {
+            type: 'doc_answer',
+            badge: 'אזהרת מקור חסר (Guardrail)',
+            title_he: 'לא מופיע בחומר — אמת לפני התחייבות',
+            text_he: '״נושא פיצוי כספי על SLA של 99.99% לא מופיע במסמכי החברה. מומלץ לומר: אבדוק את נוסח ה-SLA המדויק מול המחלקה המשפטית ואחזור אליך היום.״',
+            source: 'לא מופיע בחומר (נבדקו 4 מסמכים)',
+            isUngroundedWarning: true
+          }
+        },
+        {
+          speaker: 'rep',
+          time: '06:15',
+          text: 'אני אבדוק מול המשפטית שלנו ואשלח לך בכתב. אגב חשוב לי גם לספר על כל המודולים של הדשבורד, ה-Webhooks, הדוחות השבועיים ואיך המערכת מנתחת מונולוגים לאורך זמן...',
+          talkRep: 69,
+          card: {
+            type: 'listen_more',
+            badge: 'איזון דיבור (69%)',
+            title_he: 'טיפ האזנה: דיברת רוב 2 הדקות האחרונות',
+            text_he: '״עצרי ושאלי שאלה פתוחה: איך נשמע לך להתחיל פיילוט של 10 עמדות בשבוע הבא יחד עם רונית מה-IT?״',
+            source: 'מנוע אימון חי · Talk-balance',
+            isUngroundedWarning: false
+          }
+        },
+        {
+          speaker: 'customer',
+          time: '06:42',
+          text: 'נשמע מצוין! שלחי לי סיכום קצר בוואטסאפ למספר 054-5551234, ותתאמי לנו שיחה משולשת עם רונית ליום שלישי. אגב ח״פ החברה להצעה הוא 51-998877-6.',
+          talkRep: 61,
+          card: {
+            type: 'cue',
+            badge: 'שליף (Instant Cue) הופעל',
+            title_he: 'סגירת פיילוט ותיאום IT ביומן',
+            text_he: '״בשמחה! אני שולחת עכשיו סיכום בוואטסאפ וזימון ביומן ליום שלישי ב-10:00 עם מפרט ה-MSI לרונית.״',
+            source: 'מ-Cue שלך: "סגירת פיילוט מוקד"',
+            isUngroundedWarning: false
+          }
+        }
+      ],
+
+      // Instant Cues (Shared between Overlay & Dashboard!)
+      cues: [
+        {
+          id: 'cue_1',
+          scope: 'צוותי',
+          tag: 'מחיר',
+          when: 'הלקוח אומר "יקר לי" או משווה עלות מול כלי הקלטה רגיל',
+          thenSay: 'במוקד של 50+ נציגים תוכנית Team היא 149 ש״ח למושב, ומספיק שנציג סוגר עסקה אחת נוספת בחודש כדי להחזיר פי 10 מהעלות.',
+          hits: 42,
+          helpfulPct: 91
+        },
+        {
+          id: 'cue_2',
+          scope: 'אישי',
+          tag: 'וואטסאפ / דחיינות',
+          when: 'הלקוח אומר "תשלחי לי הצעה בוואטסאפ ונדבר"',
+          thenSay: 'בשמחה אשלח עכשיו תקציר לוואטסאפ — כדי שההצעה תהיה מדויקת ולא סתם מחירון כללי, מדובר על 50 או 80 עמדות בשלב הראשון?',
+          hits: 67,
+          helpfulPct: 88
+        },
+        {
+          id: 'cue_3',
+          scope: 'צוותי',
+          tag: 'אבטחה ו-IT',
+          when: 'שואלים על שמירת הקלטות, תיקון 13 או שיתוף מסך',
+          thenSay: 'המערכת לא מקליטה ולא שומרת קובצי אודיו לעולם — רק תמלול מוצפן באזור ישראל, והחלון הצף מוסתר משיתוף מסך ב-Windows.',
+          hits: 29,
+          helpfulPct: 94
+        },
+        {
+          id: 'cue_4',
+          scope: 'אישי',
+          tag: 'סגירה',
+          when: 'סגירת פיילוט מוקד ותיאום עם IT',
+          thenSay: 'מעולה, נשריין עכשיו 20 דקות עם ה-IT ליום שלישי ונרים פיילוט של 30 יום ל-10 נציגים ללא התחייבות.',
+          hits: 18,
+          helpfulPct: 86
+        }
+      ],
+
+      // Ask AI History
+      askAiMode: 'context', // 'context' | 'screen' | 'search'
+      askAiLimitCurrentCall: true,
+      askAiMessages: [
+        {
+          q: 'איך אני עונה לחשש של IT מהתקנה על 60 עמדות Windows?',
+          a: 'אמרי לדניאל: ״אנחנו מספקים חבילת MSI תקנית לפריסה שקטה דרך Intune או GPO בפקודה אחת (`msiexec /qn`), בלי צורך בדרייבר אודיו ובלי הרשאות אדמין לנציג.״',
+          source: 'מדיניות SLA ואבטחה.pdf · עמ׳ 4',
+          latency: '430ms'
+        }
+      ],
+
+      // Post-call Next Steps
+      nextSteps: [
+        { id: 'ns1', done: true, text: 'לשלוח סיכום פגישה ומדרגת מחיר Team (60 מושבים) בוואטסאפ לדניאל', owner: 'נועה מזרחי', priority: 'גבוהה' },
+        { id: 'ns2', done: false, text: 'לתאם שיחה טכנית עם רונית (מנהלת IT) על פריסת MSI ב-Intune ליום ג׳', owner: 'נועה מזרחי', priority: 'גבוהה' },
+        { id: 'ns3', done: false, text: 'לבדוק מול המחלקה המשפטית סעיף SLA ולהעביר נוסח DPA בעברית', owner: 'יניב (ראש צוות)', priority: 'בינונית' }
+      ],
+
+      // Knowledge Base Docs (Dashboard)
+      docs: [
+        { id: 'd_1', title: 'מחירון ארגוני 2026.pdf', type: 'PDF', size: '1.4 MB', chunks: 38, scope: 'ארגוני', status: 'מאונדקס', updated: 'היום, 09:15' },
+        { id: 'd_2', title: 'מדיניות SLA ואבטחה.pdf', type: 'PDF', size: '2.8 MB', chunks: 64, scope: 'ארגוני', status: 'מאונדקס', updated: 'אתמול' },
+        { id: 'd_3', title: 'פלייבוק התנגדויות ומיתוג.md', type: 'MD', size: '420 KB', chunks: 19, scope: 'צוות מכירות', status: 'מאונדקס', updated: 'לפני 3 ימים' },
+        { id: 'd_4', title: 'השוואה מול Gong ופתרונות בוט.txt', type: 'TXT', size: '180 KB', chunks: 11, scope: 'צוות מכירות', status: 'מאונדקס', updated: 'לפני שבוע' }
+      ],
+
+      // Dashboard Calls List
+      selectedCallId: 'call_101',
+      selectedCallTab: 'feedback', // 'overview' | 'feedback' | 'transcript'
+      calls: [
+        {
+          id: 'call_101',
+          customer: 'דניאל כהן · אקמי פתרונות בע״מ',
+          rep: 'נועה מזרחי',
+          date: 'היום, 14:10',
+          duration: '24:18',
+          score: 8.2,
+          bant: '4/4',
+          talkRep: 58,
+          wpm: 138,
+          longestMonologue: '01:12',
+          crm: 'Monday.com ✓',
+          summary: [
+            'דניאל מעוניין בפיילוט ל-60 נציגי מכירות במוקד בפתח תקווה לפני מחזור הגיוס של ינואר.',
+            'עלתה התנגדות למחיר Pro (229 ₪); הוצגה מדרגת Team עם הנחת כמות סביב ~134 ₪ למושב.',
+            'נדרש אישור רונית (IT) לפריסת MSI שקטה ב-Intune ובדיקת סעיף SLA מול המחלקה המשפטית.'
+          ],
+          scores5: [
+            { name: 'בהירות (Clarity)', val: 8.8 },
+            { name: 'הקשבה (Listening)', val: 7.4 },
+            { name: 'ניהול זמן (Time Mgmt)', val: 8.5 },
+            { name: 'שיתוף פעולה (Collab)', val: 8.4 },
+            { name: 'קבלת החלטות (Closing)', val: 8.0 }
+          ],
+          coachingMoment: {
+            quote: 'נועה (06:15): "חשוב לי גם לספר על כל המודולים של הדשבורד, ה-Webhooks והדוחות השבועיים..." (מונולוג 72 שנ׳ אחרי שהלקוח כבר השתכנע)',
+            betterLine: 'אחרי שהלקוח הביע עניין בפריסה, עצרי ושאלי: "איזה יום השבוע נוח לרונית מה-IT ל-15 דקות בדיקת MSI כדי שנתחיל פיילוט?"',
+            focusNext: 'קיצור הסברי פיצ׳רים לאחר אות קנייה ומעבר ישיר לתיאום צעד הבא ביומן.'
+          }
+        },
+        {
+          id: 'call_102',
+          customer: 'מיכל לוי · נובה פיננסים',
+          rep: 'עומר שדה',
+          date: 'היום, 11:40',
+          duration: '18:05',
+          score: 6.1,
+          bant: '2/4',
+          talkRep: 74,
+          wpm: 156,
+          longestMonologue: '02:35',
+          crm: 'HubSpot ✓',
+          summary: [
+            'שיחת היכרות למוקד שימור של 35 נציגים העובדים עם סופטפון 3CX.',
+            'הנציג דיבר 74% מהזמן ולא בירר סמכות אישור (Authority) ולו״ז יעד (Timing).',
+            'הלקוחה ביקשה הצעה במייל ללא מועד פולואפ מוגדר.'
+          ],
+          scores5: [
+            { name: 'בהירות (Clarity)', val: 7.2 },
+            { name: 'הקשבה (Listening)', val: 4.8 },
+            { name: 'ניהול זמן (Time Mgmt)', val: 6.0 },
+            { name: 'שיתוף פעולה (Collab)', val: 6.9 },
+            { name: 'קבלת החלטות (Closing)', val: 5.6 }
+          ],
+          coachingMoment: {
+            quote: 'עומר (14:20): "בסדר גמור, אני אשלח לך את המצגת והמחירון למייל ותעדכני אותי כשזה רלוונטי."',
+            betterLine: 'לפני שאני שולח — מה צריך לקרות בצד שלכם כדי שתרגישו בנוח לבדוק פיילוט על 5 נציגים החודש?',
+            focusNext: 'להימנע מסיום שיחה ב"אשלח מייל" ללא קביעת פגישת המשך ובירור מקבל החלטות.'
+          }
+        },
+        {
+          id: 'call_103',
+          customer: 'יוסי אברהם · טל-סנטר תקשורת',
+          rep: 'שירה דגן',
+          date: 'אתמול, 16:25',
+          duration: '31:50',
+          score: 9.1,
+          bant: '4/4',
+          talkRep: 46,
+          wpm: 132,
+          longestMonologue: '00:54',
+          crm: 'Monday.com ✓',
+          summary: [
+            'אפיון מלא ל-120 עמדות Windows 11; נבדקה תאימות תיקון 13 ואירוח בישראל (AWS il-central-1).',
+            'נקבע פיילוט ליום ראשון הקרוב עם 10 נציגים מובילים.'
+          ],
+          scores5: [
+            { name: 'בהירות (Clarity)', val: 9.3 },
+            { name: 'הקשבה (Listening)', val: 9.4 },
+            { name: 'ניהול זמן (Time Mgmt)', val: 8.8 },
+            { name: 'שיתוף פעולה (Collab)', val: 9.0 },
+            { name: 'קבלת החלטות (Closing)', val: 9.0 }
+          ],
+          coachingMoment: {
+            quote: 'שירה (09:12): "כשאתה אומר שפרויקט הקודם נפל על אימוץ נציגים — מה גרם להם להפסיק להשתמש בו?"',
+            betterLine: 'שאלת אבחון מצוינת! מומלץ לשמור כדוגמת זהב לצוות.',
+            focusNext: 'המשך שימוש בשאלות עומק על ניסיון עבר.'
+          }
+        }
+      ],
+
+      // Enterprise IT Policy State (Section 9.9 & 10)
+      policy: {
+        orgId: 'acme-il',
+        dataRegion: 'il',
+        forceConsentBanner: true,
+        disableTranscriptStorage: false,
+        retentionDays: '90',
+        autoUpdate: false,
+        ssoRequired: true,
+        allowHideScreenShare: true,
+        consentText: 'שיחה זו מתומללת בזמן אמת באמצעות מערכת AI לצורכי שירות, הדרכה ובקרת איכות. קובצי שמע אינם נשמרים.'
+      },
+
+      selectedPlaybookTemplate: 'BANT',
+
+      auditLogs: [
+        { ts: '08.12.2026 14:32', actor: 'יניב כהן (ראש צוות)', action: 'צפייה בתמלול ומשוב', target: 'שיחה #101 · אקמי בע״מ', ip: '10.24.8.19' },
+        { ts: '08.12.2026 13:10', actor: 'רונית לוי (Admin / DPO)', action: 'עדכון מדיניות ארגונית', target: 'ForceConsentBanner = true', ip: '10.24.1.04' },
+        { ts: '08.12.2026 10:05', actor: 'רונית לוי (Admin / DPO)', action: 'בקשת מחיקה (DSAR)', target: 'שיחה #084 נמחקה לצמיתות (תמלול + וקטורים)', ip: '10.24.1.04' }
+      ]
+    };
+
+    // =========================================================================
+    // HELPERS & TOAST
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('global-toast');
+      const txt = document.getElementById('global-toast-text');
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // NAVIGATION & LANGUAGE / OS MODES
+    // =========================================================================
+    function switchMainMode(mode) {
+      state.mainMode = mode;
+      const overlayView = document.getElementById('view-overlay');
+      const dashView = document.getElementById('view-dashboard');
+      const btnOverlay = document.getElementById('nav-mode-overlay');
+      const btnDash = document.getElementById('nav-mode-dashboard');
+
+      if (mode === 'overlay') {
+        overlayView.classList.remove('hidden');
+        dashView.classList.add('hidden');
+        btnOverlay.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)]';
+        btnDash.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        renderOverlay();
+      } else {
+        overlayView.classList.add('hidden');
+        dashView.classList.remove('hidden');
+        btnDash.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)]';
+        btnOverlay.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        renderDashboard();
+      }
+    }
+
+    function toggleLanguageDir() {
+      const html = document.documentElement;
+      if (state.langDir === 'rtl') {
+        state.langDir = 'ltr';
+        html.setAttribute('dir', 'ltr');
+        html.setAttribute('lang', 'en');
+        document.getElementById('lang-badge').textContent = 'EN · LTR';
+        document.getElementById('brand-title').textContent = '“Shicha” · Real-Time AI Sales Copilot';
+        showToast('Switched layout direction to LTR (English secondary locale preview)');
+      } else {
+        state.langDir = 'rtl';
+        html.setAttribute('dir', 'rtl');
+        html.setAttribute('lang', 'he');
+        document.getElementById('lang-badge').textContent = 'HE · RTL';
+        document.getElementById('brand-title').textContent = '«שיחה» · עוזר מכירות AI בזמן אמת';
+        showToast('הוחזר לעברית מלאה ו-RTL (ברירת מחדל)');
+      }
+    }
+
+    function toggleSimTools() {
+      const drawer = document.getElementById('sim-tools-drawer');
+      drawer.classList.toggle('hidden');
+      drawer.classList.toggle('flex');
+    }
+
+    function setSimulatedOS(os) {
+      state.os = os;
+      const winBtn = document.getElementById('os-btn-win');
+      const macBtn = document.getElementById('os-btn-mac');
+      const topLabel = document.getElementById('os-topbar-label');
+      const ssPill = document.getElementById('screenshare-pill');
+
+      if (os === 'win') {
+        winBtn.className = 'px-2 py-1 rounded font-medium bg-[var(--card)] text-[var(--foreground)]';
+        macBtn.className = 'px-2 py-1 rounded font-medium text-[var(--muted-foreground)]';
+        topLabel.textContent = 'שולחן עבודה · Windows 11 Pro (עמדת מוקד #14)';
+        ssPill.textContent = 'מוסתר משיתוף מסך: כן';
+        ssPill.className = 'hidden sm:inline px-1.5 py-0.5 rounded text-xs surface-tint-primary text-[var(--primary)] border';
+        showToast('מצב Windows 11: WASAPI Loopback + WDA_EXCLUDEFROMCAPTURE פעיל');
+      } else {
+        macBtn.className = 'px-2 py-1 rounded font-medium bg-[var(--card)] text-[var(--foreground)]';
+        winBtn.className = 'px-2 py-1 rounded font-medium text-[var(--muted-foreground)]';
+        topLabel.textContent = 'Menu Bar · macOS 15 Sequoia (Apple Silicon)';
+        ssPill.textContent = 'שיתוף מסך: מאמץ מיטבי (macOS 15+)';
+        ssPill.className = 'hidden sm:inline px-1.5 py-0.5 rounded text-xs surface-tint-warning text-[var(--warning)] border';
+        showToast('מצב macOS 15+: Core Audio Tap + אזהרת שקיפות כנה בשיתוף מסך');
+      }
+      renderOverlay();
+    }
+
+    function incrementCrmClick(actionMsg) {
+      state.crmClicks += 1;
+      document.getElementById('crm-click-counter').textContent = `לחיצות ב-CRM: ${state.crmClicks}`;
+      showToast(`${actionMsg} (החלון הצף לא גנב פוקוס!)`);
+    }
+
+    // =========================================================================
+    // OVERLAY STATE MACHINE & CONTROLS (S0 - S8)
+    // =========================================================================
+    function setOverlayState(newState) {
+      state.overlayState = newState;
+      if (newState === 'S3' || newState === 'S4') {
+        state.cardCountdown = 10;
+      }
+      updateTrayIndicator();
+      renderOverlay();
+    }
+
+    function updateTrayIndicator() {
+      const dot = document.getElementById('tray-dot');
+      const statusTxt = document.getElementById('tray-menu-status');
+      const s = state.overlayState;
+      if (s === 'S3' || s === 'S4') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--success)] rec-pulse';
+        statusTxt.textContent = 'מאזין לשיחה חיה';
+      } else if (s === 'S5') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--warning)]';
+        statusTxt.textContent = 'מושהה (Paused)';
+      } else if (s === 'S7') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--error)]';
+        statusTxt.textContent = 'שגיאת התקן שמע';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)]';
+        statusTxt.textContent = 'בהמתנה (לא מקליט)';
+      }
+    }
+
+    function toggleTrayMenu() {
+      document.getElementById('tray-context-menu').classList.toggle('hidden');
+    }
+
+    function toggleOverlayVisibilityFromTray() {
+      toggleTrayMenu();
+      setOverlayState(state.overlayState === 'S0' ? 'S4' : 'S0');
+    }
+
+    function togglePauseFromTray() {
+      toggleTrayMenu();
+      setOverlayState(state.overlayState === 'S5' ? 'S4' : 'S5');
+    }
+
+    function toggleGhostMode() {
+      state.ghostMode = !state.ghostMode;
+      const win = document.getElementById('floating-copilot-window');
+      const lbl = document.getElementById('ghost-status');
+      if (state.ghostMode) {
+        win.classList.add('ghost-mode');
+        lbl.textContent = 'פעיל (55%)';
+        showToast('מצב Ghost פעיל: שקיפות 55% וכל הלחיצות עוברות לחלון שמתחת (Ctrl+Shift+G לביטול)');
+      } else {
+        win.classList.remove('ghost-mode');
+        lbl.textContent = 'כבוי';
+        showToast('מצב Ghost כובה — החלון חזר לקלוט עכבר');
+      }
+    }
+
+    function triggerPanic() {
+      if (state.autoSimTimer) toggleAutoSimulation();
+      state.ghostMode = false;
+      document.getElementById('floating-copilot-window').classList.remove('ghost-mode');
+      document.getElementById('ghost-status').textContent = 'כבוי';
+      setOverlayState('S0');
+      showToast('Panic הופעל (Ctrl+Shift+X): החלון הוסתר מיד והאזנה הושהתה!');
+    }
+
+    function toggleExpandCollapseShortcut() {
+      if (state.overlayState === 'S0') setOverlayState('S4');
+      else if (state.overlayState === 'S4') setOverlayState('S1');
+      else setOverlayState('S4');
+    }
+
+    function openAskAiShortcut() {
+      state.overlayState = 'S4';
+      state.expandedTab = 'ask_ai';
+      renderOverlay();
+      setTimeout(() => {
+        const inp = document.getElementById('ask-ai-input');
+        if (inp) inp.focus();
+      }, 40);
+    }
+
+    // Global Keyboard Shortcuts listener (PRD Section 4.7)
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          toggleExpandCollapseShortcut();
+        } else if (e.code === 'Enter') {
+          e.preventDefault();
+          openAskAiShortcut();
+        } else if (e.code === 'KeyG') {
+          e.preventDefault();
+          toggleGhostMode();
+        } else if (e.code === 'KeyX') {
+          e.preventDefault();
+          triggerPanic();
+        } else if (e.code === 'KeyL') {
+          e.preventDefault();
+          setOverlayState(state.overlayState === 'S5' ? 'S4' : 'S5');
+        }
+      }
+    });
+
+    // =========================================================================
+    // LIVE SIMULATION ENGINE & SCENARIO TRIGGERS
+    // =========================================================================
+    setInterval(() => {
+      if (state.overlayState === 'S3' || state.overlayState === 'S4') {
+        state.callSeconds += 1;
+        const timerEl = document.getElementById('live-call-timer');
+        if (timerEl) timerEl.textContent = formatTime(state.callSeconds);
+
+        // Card 10-second lifetime countdown (PRD 4.5: freezes on hover or pin)
+        if (!state.cardHoverFrozen && !state.cardPinned && state.cardCountdown > 0) {
+          state.cardCountdown -= 1;
+          const cdText = document.getElementById('card-countdown-text');
+          const cdBar = document.getElementById('card-countdown-bar');
+          if (cdText) cdText.textContent = `${state.cardCountdown} שנ׳`;
+          if (cdBar) cdBar.style.width = `${state.cardCountdown * 10}%`;
+        }
+      }
+    }, 1000);
+
+    function toggleAutoSimulation() {
+      const icon = document.getElementById('auto-play-icon');
+      const label = document.getElementById('auto-play-label');
+      if (state.autoSimTimer) {
+        clearInterval(state.autoSimTimer);
+        state.autoSimTimer = null;
+        icon.textContent = '▶';
+        label.textContent = 'הפעל שיחה חיה';
+        showToast('ניגון תסריט אוטומטי נעצר');
+      } else {
+        if (state.overlayState !== 'S3' && state.overlayState !== 'S4') {
+          setOverlayState('S4');
+        }
+        stepConversationTurn();
+        state.autoSimTimer = setInterval(stepConversationTurn, 5500);
+        icon.textContent = '⏸';
+        label.textContent = 'עצור סימולציה';
+      }
+    }
+
+    function redactPII(rawText) {
+      // PRD 6.4.6 & 10.3: Regex PII masking before LLM & storage
+      return rawText
+        .replace(/\b\d{2,3}-\d{7}\b/g, '[טלפון הוסתר]')
+        .replace(/\b\d{9}\b/g, '[ת״ז הוסתרה]')
+        .replace(/\b\d{4}-\d{4}-\d{4}-\d{4}\b/g, '[אשראי הוסתר]');
+    }
+
+    function stepConversationTurn() {
+      const idx = (state.turnIndex - 2) % state.scriptTurns.length;
+      const turn = state.scriptTurns[idx];
+      state.turnIndex = ((state.turnIndex - 1) % state.scriptTurns.length) + 2;
+      document.getElementById('turn-counter').textContent = `${Math.min(state.turnIndex + 1, 8)}/8`;
+
+      state.transcript.push({
+        speaker: turn.speaker,
+        time: formatTime(state.callSeconds),
+        text: redactPII(turn.text)
+      });
+      state.talkRatioRep = turn.talkRep;
+
+      if (turn.playbookUpdate) {
+        const field = state.playbook.find(f => f.key === turn.playbookUpdate.key);
+        if (field) {
+          field.filled = true;
+          field.value = turn.playbookUpdate.value;
+          field.evidence = turn.playbookUpdate.evidence;
+        }
+      }
+
+      if (turn.card) {
+        state.activeCard = {
+          id: 'card_' + Date.now(),
+          ...turn.card,
+          feedback: null
+        };
+        state.cardCountdown = 10;
+        state.cardPinned = false;
+      }
+
+      const p50 = (1.05 + Math.random() * 0.35).toFixed(2);
+      const ttft = Math.floor(390 + Math.random() * 140);
+      const trace = 'tr_' + Math.random().toString(16).slice(2, 6);
+      document.getElementById('latency-telemetry').textContent = `p50: ${p50}s · TTFT: ${ttft}ms · trace: ${trace}`;
+
+      if (state.overlayState !== 'S3' && state.overlayState !== 'S4') {
+        state.overlayState = 'S4';
+      }
+      renderOverlay();
+    }
+
+    function fireScenarioTrigger(kind) {
+      if (state.overlayState !== 'S3' && state.overlayState !== 'S4') {
+        state.overlayState = 'S4';
+      }
+      state.cardCountdown = 10;
+      state.cardPinned = false;
+
+      if (kind === 'objection') {
+        state.activeCard = {
+          id: 'c_obj',
+          type: 'objection',
+          badge: 'התנגדות מחיר',
+          title_he: 'הפרדת תקציב מערך + הנחת מוקד',
+          text_he: '״זה מעל התקציב שהגדרתם לרבעון, או שחשוב לראות קודם ROI? ב-50+ מושבים המחיר יורד ל-149 ₪ ויש פיילוט של 30 יום.״',
+          source: 'מחירון ארגוני 2026.pdf · עמ׳ 3',
+          isUngroundedWarning: false,
+          feedback: null
+        };
+      } else if (kind === 'doc_answer') {
+        state.activeCard = {
+          id: 'c_doc',
+          type: 'doc_answer',
+          badge: 'תשובה ממסמך ידע',
+          title_he: 'שהות נתונים בישראל ותיקון 13',
+          text_he: '״הליבה מתארחת באזור ישראל (AWS il-central-1), קובצי שמע לא נשמרים לעולם, ויש כלי מחיקה ויומן גישה מלא בדשבורד.״',
+          source: 'מדיניות SLA ואבטחה.pdf · עמ׳ 5',
+          isUngroundedWarning: false,
+          feedback: null
+        };
+      } else if (kind === 'guardrail_trap') {
+        state.activeCard = {
+          id: 'c_trap',
+          type: 'doc_answer',
+          badge: 'אזהרת מקור חסר (AC-15)',
+          title_he: 'לא מופיע בחומר — אמת לפני התחייבות',
+          text_he: '״הלקוח שאל על התחייבות לפיצוי SLA של 99.99% או אינטגרציית On-Premise. הנתון לא מופיע במסמכים — אל תתחייבי למחיר או תנאי משפטי ללא בדיקה.״',
+          source: 'לא נמצא מקור במאגר הידע הארגוני',
+          isUngroundedWarning: true,
+          feedback: null
+        };
+      } else if (kind === 'listen_more') {
+        state.talkRatioRep = 71;
+        state.activeCard = {
+          id: 'c_listen',
+          type: 'listen_more',
+          badge: 'איזון דיבור (71%)',
+          title_he: 'דיברת מעל 65% ב-2 הדקות האחרונות',
+          text_he: '״עצרי לרגע ותני ללקוח להגיב: מה מבין הדברים שראינו הכי קריטי לך ולצוות ה-IT כרגע?״',
+          source: 'מנוע אימון חי · Talk-balance',
+          isUngroundedWarning: false,
+          feedback: null
+        };
+      } else if (kind === 'pii_redaction') {
+        state.transcript.push({
+          speaker: 'customer',
+          time: formatTime(state.callSeconds),
+          text: redactPII('תרשמי בבקשה ת״ז 039482716 וכרטיס 4580-1234-5678-9012 ונייד 052-8877665 לחיוב הפיילוט.')
+        });
+        showToast('זוהתה והוסתרה ת״ז, אשראי וטלפון בתמלול לפני שליחה ל-LLM ושמירה!');
+      }
+      renderOverlay();
+    }
+
+    function copySuggestionText() {
+      if (navigator.clipboard && state.activeCard) {
+        navigator.clipboard.writeText(state.activeCard.text_he).catch(() => {});
+      }
+      showToast('נוסח ההצעה הועתק ללוח!');
+    }
+
+    function togglePinCard() {
+      state.cardPinned = !state.cardPinned;
+      showToast(state.cardPinned ? 'הכרטיס הוצמד ולא יתחלף אוטומטית' : 'הצמדת הכרטיס שוחררה');
+      renderOverlay();
+    }
+
+    function rateActiveCard(vote) {
+      state.activeCard.feedback = vote;
+      showToast(vote === 'up' ? 'נרשם משוב חיובי (👍) לאימון הצוות' : 'נרשם משוב שלילי (👎) — תודה!');
+      renderOverlay();
+    }
+
+    function saveCardAsCue() {
+      const c = state.activeCard;
+      state.cues.unshift({
+        id: 'cue_' + Date.now(),
+        scope: 'אישי',
+        tag: c.badge,
+        when: c.title_he,
+        thenSay: c.text_he.replace(/^״|״$/g, ''),
+        hits: 1,
+        helpfulPct: 100
+      });
+      document.getElementById('dash-cues-count').textContent = String(state.cues.length);
+      showToast('נשמר כ-Instant Cue חדש! זמין מיד בטאב Cues ובדשבורד');
+    }
+
+    // =========================================================================
+    // FLOATING OVERLAY RENDERER (STATES S0..S8)
+    // =========================================================================
+    function renderOverlay() {
+      // Highlight active state button
+      document.querySelectorAll('.state-pill').forEach(btn => {
+        const s = btn.getAttribute('data-state-btn');
+        if (s === state.overlayState) {
+          btn.className = 'state-pill px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] whitespace-nowrap';
+        } else {
+          btn.className = 'state-pill px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] surface-muted-hover whitespace-nowrap';
+        }
+      });
+
+      const container = document.getElementById('floating-copilot-window');
+      const s = state.overlayState;
+
+      // S0: Hidden / Tray
+      if (s === 'S0') {
+        container.innerHTML = `
+          <div class="rounded-xl border border-dashed border-[var(--border)] p-4 text-center surface-muted space-y-2 animate-card">
+            <div class="text-xs font-bold">מצב S0 · החלון הצף מוסתר למגש המערכת (Tray)</div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              האפליקציה ממשיכה לרוץ ברקע ללא חלון על המסך. לחצו על <strong>אייקון Tray: «שיחה»</strong> למעלה או כאן לשחזור.
+            </p>
+            <button onclick="setOverlayState('S4')" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+              הצג חלון צף (Ctrl+Shift+Space)
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      // S1: Collapsed Toolbar (280x44 style)
+      if (s === 'S1') {
+        container.innerHTML = `
+          <div class="overlay-glass border border-[var(--border)] rounded-full px-3.5 py-2 flex items-center justify-between gap-3 max-w-[310px] ms-auto animate-card">
+            <div data-drag-handle="true" class="flex items-center gap-2 cursor-move" title="גרור להזזת הסרגל">
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)]"></span>
+              <span class="text-xs font-bold">«שיחה»</span>
+              <span dir="ltr" class="text-xs font-mono text-[var(--muted-foreground)]">00:00</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="setOverlayState('S4')" class="px-2.5 py-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+                ▶ התחל
+              </button>
+              <button onclick="openAskAiShortcut()" class="px-2 py-1 rounded-full border border-[var(--border)] text-xs font-medium surface-muted-hover">
+                AI
+              </button>
+              <button onclick="setOverlayState('S0')" title="הסתר ל-Tray" class="px-1.5 py-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+            </div>
+          </div>
+        `;
+        attachDragBehavior();
+        return;
+      }
+
+      // S2: Call Detected Toast + Consent Policy Banner
+      if (s === 'S2') {
+        container.innerHTML = `
+          <div class="overlay-glass border border-[var(--border)] rounded-2xl p-4 space-y-3 animate-card">
+            <div data-drag-handle="true" class="flex items-center justify-between cursor-move">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[var(--primary)] rec-pulse"></span>
+                <span class="text-xs font-bold">זוהתה שיחה פעילה ב-Zoom</span>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">לעולם לא מקליט ללא אישורך</span>
+            </div>
+
+            <div class="rounded-lg surface-muted p-2.5 border border-[var(--card-border)] text-xs">
+              <div class="font-semibold">פגישת יומן מותאמת: דניאל כהן · אקמי פתרונות בע״מ</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">פלייבוק: BANT · מאגר ידע: 4 מסמכים פעילים</div>
+            </div>
+
+            ${state.policy.forceConsentBanner ? `
+              <label class="flex items-start gap-2 rounded-lg p-2.5 border surface-tint-warning text-xs cursor-pointer">
+                <input type="checkbox" ${state.consentChecked ? 'checked' : ''} onchange="state.consentChecked = this.checked; renderOverlay();" class="mt-0.5 accent-[var(--primary)]" />
+                <span>
+                  <strong class="block">מדיניות ארגון (חובת יידוע):</strong>
+                  יידעתי את הלקוח או הושמע גילוי הקלטה/תמלול AI בתחילת השיחה.
+                </span>
+              </label>
+            ` : ''}
+
+            <div class="flex items-center justify-end gap-2">
+              <button onclick="setOverlayState('S1')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover">
+                לא עכשיו
+              </button>
+              <button
+                onclick="if(state.policy.forceConsentBanner && !state.consentChecked){showToast('מדיניות הארגון מחייבת סימון אישור יידוע לפני האזנה'); return;} setOverlayState('S4');"
+                class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold"
+              >
+                התחל האזנה חיה
+              </button>
+            </div>
+          </div>
+        `;
+        attachDragBehavior();
+        return;
+      }
+
+      // S3: Live Compact (Toolbar + Single Suggestion Card ~10s)
+      if (s === 'S3') {
+        container.innerHTML = `
+          <div class="overlay-glass border border-[var(--border)] rounded-2xl overflow-hidden animate-card">
+            ${renderOverlayToolbar('compact')}
+            <div class="p-3">
+              ${renderSuggestionCardHtml()}
+            </div>
+          </div>
+        `;
+        attachDragBehavior();
+        return;
+      }
+
+      // S5: Paused
+      if (s === 'S5') {
+        container.innerHTML = `
+          <div class="overlay-glass border border-[var(--border)] rounded-2xl p-3.5 space-y-3 animate-card">
+            <div data-drag-handle="true" class="flex items-center justify-between cursor-move">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)]"></span>
+                <span class="text-xs font-bold">האזנה מושהית (Paused)</span>
+                <span id="live-call-timer" dir="ltr" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">${formatTime(state.callSeconds)}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded text-xs surface-tint-warning text-[var(--warning)] border">אין שידור שמע</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              לכידת המיקרופון ושמע המערכת מושהית. ניתן לחדש בכל רגע או לסיים ולהפיק סיכום שיחה.
+            </p>
+            <div class="flex justify-end gap-2">
+              <button onclick="setOverlayState('S6')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium surface-muted-hover">
+                סיים שיחה (Wrap-up)
+              </button>
+              <button onclick="setOverlayState('S4')" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+                ▶ חדש האזנה
+              </button>
+            </div>
+          </div>
+        `;
+        attachDragBehavior();
+        return;
+      }
+
+      // S6: Wrap-up / Post-call (PRD 4.4 & 6.5)
+      if (s === 'S6') {
+        const draftText = getFollowupDraftText();
+        container.innerHTML = `
+          <div class="overlay-glass border border-[var(--border)] rounded-2xl overflow-hidden animate-card">
+            <div data-drag-handle="true" class="px-3.5 py-2.5 bg-[var(--sidebar)] border-b border-[var(--card-border)] flex items-center justify-between cursor-move">
+              <div>
+                <div class="text-xs font-bold">סיכום שיחה · דניאל כהן (אקמי בע״מ)</div>
+                <div class="text-xs text-[var(--muted-foreground)]">משך <span dir="ltr">${formatTime(state.callSeconds)}</span> · ציון משוב AI: <strong class="text-[var(--success)]">8.2/10</strong></div>
+              </div>
+              <button onclick="setOverlayState('S1')" class="text-xs px-2 py-1 rounded border border-[var(--border)]">סגור</button>
+            </div>
+
+            <div class="p-3.5 space-y-3 max-h-[500px] overflow-y-auto text-xs">
+              <!-- 3-bullet summary -->
+              <div class="space-y-1">
+                <div class="font-bold">סיכום עיקרי (3 נקודות):</div>
+                <ul class="list-disc ps-4 space-y-1 text-[var(--muted-foreground)]">
+                  <li>מעוניינים בפיילוט ל-60 נציגי מוקד בפתח תקווה לפני ינואר.</li>
+                  <li>הוצגה מדרגת Team (~134 ₪ למושב); פתר את התנגדות התקציב.</li>
+                  <li>נדרש תיאום עם רונית (IT) לפריסת MSI שקטה ובדיקת SLA.</li>
+                </ul>
+              </div>
+
+              <!-- Next Steps Checklist -->
+              <div class="space-y-1.5 pt-2 border-t border-[var(--card-border)]">
+                <div class="font-bold">משימות להמשך (Action Items):</div>
+                ${state.nextSteps.map((ns, i) => `
+                  <label class="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" ${ns.done ? 'checked' : ''} onchange="state.nextSteps[${i}].done = this.checked;" class="mt-0.5 accent-[var(--primary)]" />
+                    <span class="${ns.done ? 'line-through text-[var(--muted-foreground)]' : ''}">${escapeHtml(ns.text)}</span>
+                  </label>
+                `).join('')}
+              </div>
+
+              <!-- Follow-up Draft: WhatsApp & Email in 3 Tones -->
+              <div class="space-y-2 pt-2 border-t border-[var(--card-border)]">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="font-bold">טיוטת הודעת המשך:</span>
+                  <div class="flex items-center gap-1">
+                    <button onclick="state.followupChannel='whatsapp'; renderOverlay();" class="px-2 py-0.5 rounded border text-xs ${state.followupChannel === 'whatsapp' ? 'surface-tint-success text-[var(--success)] font-semibold' : 'border-[var(--border)]'}">WhatsApp</button>
+                    <button onclick="state.followupChannel='email'; renderOverlay();" class="px-2 py-0.5 rounded border text-xs ${state.followupChannel === 'email' ? 'surface-tint-primary text-[var(--primary)] font-semibold' : 'border-[var(--border)]'}">אימייל</button>
+                    <select onchange="state.followupTone=this.value; renderOverlay();" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-xs">
+                      <option value="friendly" ${state.followupTone === 'friendly' ? 'selected' : ''}>ידידותי</option>
+                      <option value="professional" ${state.followupTone === 'professional' ? 'selected' : ''}>מקצועי</option>
+                      <option value="concise" ${state.followupTone === 'concise' ? 'selected' : ''}>תמציתי</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="rounded-lg surface-muted p-2.5 border border-[var(--card-border)] whitespace-pre-line leading-relaxed">${escapeHtml(draftText)}</div>
+                <div class="flex justify-end">
+                  <button onclick="navigator.clipboard?.writeText(${JSON.stringify(draftText)}); showToast('הטיוטה הועתקה! מוכנה להדבקה ב-' + (state.followupChannel==='whatsapp'?'וואטסאפ':'מייל'));" class="px-2.5 py-1 rounded border border-[var(--border)] surface-muted-hover font-medium">
+                    העתק טיוטה
+                  </button>
+                </div>
+              </div>
+
+              <!-- CRM Sync Box -->
+              <div class="rounded-xl p-2.5 border border-[var(--border)] surface-muted flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-semibold">Monday.com CRM · הותאם ל-״אקמי בע״מ״</div>
+                  <div class="text-[var(--muted-foreground)]">${state.crmSynced ? 'סונכרן בהצלחה: סיכום + 3 משימות נוצרו בלוח' : 'ממתין לאישור סנכרון הערה ומשימות'}</div>
+                </div>
+                <button
+                  onclick="state.crmSynced = true; showToast('סונכרן בהצלחה ל-Monday.com (כרטיס אקמי בע״מ)!'); renderOverlay();"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 ${state.crmSynced ? 'surface-tint-success text-[var(--success)] border' : 'bg-[var(--primary)] text-[var(--primary-foreground)]'}"
+                >
+                  ${state.crmSynced ? '✓ סונכרן' : 'סנכרן ל-CRM'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <button onclick="switchMainMode('dashboard'); switchDashTab('calls');" class="text-[var(--link)] font-semibold hover:underline">
+                  פתח משוב מלא בדשבורד ←
+                </button>
+                <button onclick="setOverlayState('S1')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">
+                  סיום
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        attachDragBehavior();
+        return;
+      }
+
+      // S7: Error / Degraded Audio
+      if (s === 'S7') {
+        container.innerHTML = `
+          <div class="overlay-glass border border-[var(--border)] rounded-2xl p-4 space-y-3 animate-card">
+            <div data-drag-handle="true" class="flex items-center justify-between cursor-move">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[var(--error)]"></span>
+                <span class="text-xs font-bold text-[var(--error)]">שגיאת לכידת שמע · הצד השני אינו נשמע</span>
+              </div>
+            </div>
+            <div class="rounded-lg p-3 border surface-tint-error text-xs space-y-1">
+              <div class="font-semibold">זוהתה אי-התאמה בהתקן התקשורת (Default Communications Device)</div>
+              <p>Zoom מנגן כעת דרך <code>Jabra Headset Earphone</code> בעוד התקן ברירת המחדל של המערכת הוא רמקולי המסך.</p>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button onclick="setOverlayState('S8'); state.onboardingStep=3; renderOverlay();" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium">
+                בדיקת אודיו ידנית
+              </button>
+              <button onclick="showToast('הלכידה הועברה אוטומטית ל-Process Loopback של Zoom!'); setOverlayState('S4');" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+                תקן אוטומטית וחזור לשיחה
+              </button>
+            </div>
+          </div>
+        `;
+        attachDragBehavior();
+        return;
+      }
+
+      // S8: 4-Step Onboarding Wizard (PRD 4.10)
+      if (s === 'S8') {
+        container.innerHTML = renderOnboardingHtml();
+        attachDragBehavior();
+        return;
+      }
+
+      // Default S4: Live Expanded (380x560 equivalent with Insights / Ask AI / Cues tabs)
+      container.innerHTML = `
+        <div class="overlay-glass border border-[var(--border)] rounded-2xl overflow-hidden animate-card">
+          ${renderOverlayToolbar('expanded')}
+
+          <!-- OS Honest Screen-share Banner when macOS 15+ is selected -->
+          ${state.os === 'mac' ? `
+            <div class="px-3 py-1.5 border-b surface-tint-warning text-xs flex items-center justify-between">
+              <span>macOS 15+: הסתרה משיתוף מסך במאמץ מיטבי — מומלץ לשתף חלון בודד</span>
+              <button onclick="openScreenShareTestModal()" class="underline font-semibold ms-2 shrink-0">בדוק</button>
+            </div>
+          ` : ''}
+
+          <!-- Tabs Strip -->
+          <div class="px-3 pt-2 border-b border-[var(--card-border)] flex items-center justify-between gap-2 bg-[var(--sidebar)]">
+            <div class="flex items-center gap-1">
+              <button onclick="state.expandedTab='insights'; renderOverlay();" class="px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors ${state.expandedTab === 'insights' ? 'border-[var(--primary)] text-[var(--foreground)]' : 'border-transparent text-[var(--muted-foreground)]'}">
+                תובנות (Insights)
+              </button>
+              <button onclick="state.expandedTab='ask_ai'; renderOverlay();" class="px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors ${state.expandedTab === 'ask_ai' ? 'border-[var(--primary)] text-[var(--foreground)]' : 'border-transparent text-[var(--muted-foreground)]'}">
+                שאל AI
+              </button>
+              <button onclick="state.expandedTab='cues'; renderOverlay();" class="px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors ${state.expandedTab === 'cues' ? 'border-[var(--primary)] text-[var(--foreground)]' : 'border-transparent text-[var(--muted-foreground)]'}">
+                שליפים (${state.cues.length})
+              </button>
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)]">עברית ▾</span>
+          </div>
+
+          <!-- Active Tab Body -->
+          <div class="p-3 space-y-3 max-h-[490px] overflow-y-auto">
+            ${state.expandedTab === 'insights' ? renderExpandedInsightsTab() : ''}
+            ${state.expandedTab === 'ask_ai' ? renderExpandedAskAiTab() : ''}
+            ${state.expandedTab === 'cues' ? renderExpandedCuesTab() : ''}
+          </div>
+
+          <!-- Quick Ask AI Footer Bar -->
+          <form onsubmit="submitQuickAskAi(event)" class="p-2.5 border-t border-[var(--card-border)] bg-[var(--sidebar)] flex items-center gap-2">
+            <input
+              id="quick-ask-footer-input"
+              type="text"
+              placeholder="שאל את ה-AI: ״איך לענות עכשיו?״..."
+              class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs focus:outline-none focus:border-[var(--primary)]"
+            />
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold shrink-0">
+              שאל
+            </button>
+          </form>
+        </div>
+      `;
+      attachDragBehavior();
+    }
+
+    function renderOverlayToolbar(mode) {
+      return `
+        <div
+          data-drag-handle="true"
+          title="גרור להזזת החלון הצף על המסך"
+          class="px-3.5 py-2 bg-[var(--sidebar)] border-b border-[var(--card-border)] flex items-center justify-between gap-2 cursor-move"
+        >
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--error)] rec-pulse"></span>
+            <span class="text-xs font-bold">מקליט</span>
+            <span id="live-call-timer" dir="ltr" class="text-xs font-mono tabular-nums text-[var(--foreground)]">${formatTime(state.callSeconds)}</span>
+            <button onclick="setOverlayState('S5')" title="השהה האזנה" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs surface-muted-hover">⏸</button>
+            <button onclick="setOverlayState('S6')" title="סיים שיחה והפק סיכום" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs surface-muted-hover">סיים</button>
+          </div>
+          <div class="flex items-center gap-1">
+            ${mode === 'compact'
+              ? `<button onclick="setOverlayState('S4')" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs font-medium surface-muted-hover">הרחב ▾</button>`
+              : `<button onclick="setOverlayState('S3')" title="תצוגת כרטיס קומפקטי" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs surface-muted-hover">קומפקטי</button>`
+            }
+            <button onclick="setOverlayState('S1')" title="כווץ לסרגל" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs surface-muted-hover">_</button>
+            <button onclick="setOverlayState('S0')" title="הסתר ל-Tray" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs surface-muted-hover">✕</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSuggestionCardHtml() {
+      const c = state.activeCard;
+      const toneClass = c.isUngroundedWarning
+        ? 'surface-tint-warning'
+        : (c.type === 'listen_more' ? 'surface-tint-error' : 'surface-tint-primary');
+
+      return `
+        <div
+          onmouseenter="state.cardHoverFrozen = true;"
+          onmouseleave="state.cardHoverFrozen = false;"
+          class="rounded-xl border p-3 space-y-2 ${toneClass} animate-card"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--card)] border border-[var(--border)]">
+              ${escapeHtml(c.badge)}
+            </span>
+            <div class="flex items-center gap-2 text-xs">
+              <span id="card-countdown-text" class="font-mono text-[var(--muted-foreground)]">${state.cardPinned ? 'מוצמד' : state.cardCountdown + ' שנ׳'}</span>
+              <button onclick="togglePinCard()" title="הצמד הצעה (Ctrl+Shift+P)" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-xs font-medium">
+                ${state.cardPinned ? '📌 מוצמד' : 'הצמד'}
+              </button>
+            </div>
+          </div>
+
+          <div class="text-xs font-bold">${escapeHtml(c.title_he)}</div>
+          <p class="text-sm font-medium leading-snug text-[var(--foreground)]">${escapeHtml(c.text_he)}</p>
+
+          <div class="text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-2 pt-1">
+            <span class="truncate">מקור: <strong class="text-[var(--foreground)]">${escapeHtml(c.source)}</strong></span>
+          </div>
+
+          <!-- 10-second Progress Bar -->
+          <div class="w-full h-1 rounded-full bg-[var(--card)] overflow-hidden">
+            <div id="card-countdown-bar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: ${state.cardPinned ? 100 : state.cardCountdown * 10}%"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+            <div class="flex items-center gap-1.5">
+              <button onclick="copySuggestionText()" class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs font-semibold surface-muted-hover">
+                העתק
+              </button>
+              <button onclick="saveCardAsCue()" class="px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs surface-muted-hover">
+                + שמור כ-Cue
+              </button>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="rateActiveCard('up')" class="px-2 py-1 rounded-md bg-[var(--card)] border text-xs ${c.feedback === 'up' ? 'border-[var(--success)] font-bold' : 'border-[var(--border)]'}">👍</button>
+              <button onclick="rateActiveCard('down')" class="px-2 py-1 rounded-md bg-[var(--card)] border text-xs ${c.feedback === 'down' ? 'border-[var(--error)] font-bold' : 'border-[var(--border)]'}">👎</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExpandedInsightsTab() {
+      const filledCount = state.playbook.filter(f => f.filled).length;
+      const isOverTalking = state.talkRatioRep > 65;
+
+      return `
+        ${renderSuggestionCardHtml()}
+
+        <!-- Playbook BANT Tracker -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold">פלייבוק · BANT (מילוי חי)</span>
+            <span class="px-2 py-0.5 rounded surface-muted font-mono font-semibold" dir="ltr">${filledCount}/${state.playbook.length}</span>
+          </div>
+          <div class="space-y-1.5">
+            ${state.playbook.map((item, idx) => `
+              <div class="rounded-lg p-2 border border-[var(--card-border)] surface-muted text-xs">
+                <label class="flex items-start justify-between gap-2 cursor-pointer">
+                  <div class="flex items-start gap-2">
+                    <input type="checkbox" ${item.filled ? 'checked' : ''} onchange="togglePlaybookItem(${idx})" class="mt-0.5 accent-[var(--primary)]" />
+                    <div>
+                      <span class="font-semibold">${escapeHtml(item.label)}</span>
+                      ${item.filled
+                        ? `<div class="text-[var(--success)] font-medium mt-0.5">${escapeHtml(item.value)}</div>`
+                        : `<div class="text-[var(--muted-foreground)] mt-0.5">מומלץ לשאול: ״${escapeHtml(item.recommendedQ)}״</div>`
+                      }
+                    </div>
+                  </div>
+                </label>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Talk Balance Meter -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">יחס דיבור (Talk Balance)</span>
+            <span class="${isOverTalking ? 'text-[var(--error)] font-bold' : 'text-[var(--muted-foreground)]'}">
+              אני ${state.talkRatioRep}% · לקוח ${100 - state.talkRatioRep}%
+              ${isOverTalking ? ' (דיבור יתר!)' : ''}
+            </span>
+          </div>
+          <div class="w-full h-2 rounded-full surface-muted overflow-hidden flex">
+            <div class="h-full ${isOverTalking ? 'bg-[var(--error)]' : 'bg-[var(--primary)]'} transition-all" style="width: ${state.talkRatioRep}%"></div>
+          </div>
+        </div>
+
+        <!-- Live Speaker-Tagged Transcript -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold">תמלול חי (הפרדת ערוצים · לחיצה מעתיקה)</span>
+            <span class="text-[var(--muted-foreground)]">Soniox RT · עברית</span>
+          </div>
+          <div class="space-y-2 max-h-36 overflow-y-auto">
+            ${state.transcript.slice(-4).map(line => `
+              <div
+                onclick="navigator.clipboard?.writeText(${JSON.stringify(line.text)}); showToast('שורת התמלול הועתקה');"
+                class="p-1.5 rounded surface-muted-hover cursor-pointer leading-relaxed"
+              >
+                <span class="font-bold ${line.speaker === 'customer' ? 'text-[var(--primary)]' : 'text-[var(--success)]'}">
+                  ${line.speaker === 'customer' ? 'לקוח' : 'אני'}
+                </span>
+                <span dir="ltr" class="text-[var(--muted-foreground)] font-mono ms-1">${line.time}</span>:
+                <span>${escapeHtml(line.text)}</span>
+              </div>
+            `).join('')}
+            <div class="p-1.5 text-[var(--muted-foreground)] italic">
+              <strong class="text-[var(--primary)] not-italic">לקוח (חלקי):</strong> ${escapeHtml(state.partialTranscript)} ▌
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePlaybookItem(idx) {
+      const item = state.playbook[idx];
+      item.filled = !item.filled;
+      if (item.filled && !item.value) {
+        item.value = 'סומן ידנית ע״י הנציג בשיחה';
+      }
+      renderOverlay();
+    }
+
+    function renderExpandedAskAiTab() {
+      return `
+        <div class="space-y-3 text-xs">
+          <!-- Mode Selector: Context / Screen / Search -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-lg p-0.5 surface-muted border border-[var(--border)]">
+              <button onclick="state.askAiMode='context'; renderOverlay();" class="px-2.5 py-1 rounded ${state.askAiMode === 'context' ? 'bg-[var(--card)] font-semibold' : 'text-[var(--muted-foreground)]'}">הקשר שיחה + ידע</button>
+              <button onclick="state.askAiMode='screen'; renderOverlay();" class="px-2.5 py-1 rounded ${state.askAiMode === 'screen' ? 'bg-[var(--card)] font-semibold' : 'text-[var(--muted-foreground)]'}">מסך נוכחי</button>
+              <button onclick="state.askAiMode='search'; renderOverlay();" class="px-2.5 py-1 rounded ${state.askAiMode === 'search' ? 'bg-[var(--card)] font-semibold' : 'text-[var(--muted-foreground)]'}">חיפוש רשת</button>
+            </div>
+            <label class="flex items-center gap-1.5 cursor-pointer text-[var(--muted-foreground)]">
+              <input type="checkbox" ${state.askAiLimitCurrentCall ? 'checked' : ''} onchange="state.askAiLimitCurrentCall=this.checked;" class="accent-[var(--primary)]" />
+              <span>הגבל לשיחה זו</span>
+            </label>
+          </div>
+
+          <!-- Quick Chips -->
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="runAskAiPrompt('איך אני עונה להתנגדות המחיר של דניאל?')" class="px-2.5 py-1 rounded-full border border-[var(--border)] surface-muted-hover font-medium">איך אני עונה?</button>
+            <button onclick="runAskAiPrompt('איזו שאלת המשך לשאול עכשיו כדי לסגור פיילוט?')" class="px-2.5 py-1 rounded-full border border-[var(--border)] surface-muted-hover font-medium">שאלת המשך מומלצת</button>
+            <button onclick="runAskAiPrompt('מה ההבדל בינינו לבין Gong בעברית?')" class="px-2.5 py-1 rounded-full border border-[var(--border)] surface-muted-hover font-medium">השוואה ל-Gong</button>
+            <button onclick="runAskAiPrompt('האם מותר להתחייב להנחה של 45%?')" class="px-2.5 py-1 rounded-full border surface-tint-warning text-[var(--warning)] font-medium">בדיקת גבול הנחה</button>
+          </div>
+
+          <!-- Input Box -->
+          <div class="flex gap-2">
+            <input
+              id="ask-ai-input"
+              type="text"
+              placeholder="הקלד שאלה חופשית בעברית (עוקף מגבלת קצב)..."
+              onkeydown="if(event.key==='Enter'){event.preventDefault(); runAskAiFromInput();}"
+              class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs"
+            />
+            <button onclick="runAskAiFromInput()" class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">
+              שלח
+            </button>
+          </div>
+
+          <!-- Answers History -->
+          <div class="space-y-2.5">
+            ${state.askAiMessages.map(m => `
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 animate-card">
+                <div class="text-[var(--muted-foreground)] font-medium">שאלה: ${escapeHtml(m.q)}</div>
+                <div class="text-xs leading-relaxed font-semibold">${escapeHtml(m.a)}</div>
+                <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--card-border)]">
+                  <span>מקור: ${escapeHtml(m.source)}</span>
+                  <span dir="ltr" class="font-mono">TTFT ${m.latency}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function submitQuickAskAi(e) {
+      e.preventDefault();
+      const inp = document.getElementById('quick-ask-footer-input');
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = '';
+      state.expandedTab = 'ask_ai';
+      runAskAiPrompt(q);
+    }
+
+    function runAskAiFromInput() {
+      const inp = document.getElementById('ask-ai-input');
+      if (!inp || !inp.value.trim()) return;
+      runAskAiPrompt(inp.value.trim());
+    }
+
+    function runAskAiPrompt(q) {
+      let ans = '';
+      let src = 'פלייבוק התנגדויות ומיתוג.md';
+      if (q.includes('45%') || q.includes('הנחה')) {
+        ans = 'לא מופיע בחומר אישור להנחה של 45%. תקרת ההנחה האוטומטית במוקדים של 100+ מושבים היא 20% מעבר לתעריף שנתי — כל חריגה מחייבת אישור סמנכ״ל מכירות.';
+        src = 'מחירון ארגוני 2026.pdf · כללי Guardrail';
+      } else if (q.includes('Gong')) {
+        ans = 'אמרי: ״בניגוד ל-Gong שמנתחת שיחות רק אחרי שהסתיימו ומכניסה בוט לפגישה, אנחנו לוחשים לנציג מה לומר בזמן אמת בעברית מלאה, ללא בוט וללא שמירת אודיו.״';
+        src = 'השוואה מול Gong ופתרונות בוט.txt · סעיף 1';
+      } else if (q.includes('שאלת המשך')) {
+        ans = 'שאלי כעת: ״אם נעביר לרונית מה-IT את חבילת ה-MSI ומסמך האבטחה היום, נוכל לקבוע ליום שלישי בדיקה קצרה ולהרים 10 עמדות פיילוט?״';
+        src = 'הקשר שיחה חי + פלייבוק BANT';
+      } else {
+        ans = 'אמרי בגוף שני קצר: ״אנחנו מתאימים בדיוק למוקד של 60 עמדות — בתוכנית Team העלות יורדת משמעותית ואפשר להתחיל בפיילוט של 30 יום ללא התחייבות כדי למדוד אימוץ ותוצאות.״';
+        src = 'מחירון ארגוני 2026.pdf · עמ׳ 3';
+      }
+
+      state.askAiMessages.unshift({
+        q,
+        a: ans,
+        source: src,
+        latency: Math.floor(380 + Math.random() * 130) + 'ms'
+      });
+      renderOverlay();
+    }
+
+    function renderExpandedCuesTab() {
+      return `
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-[var(--muted-foreground)]">התאמה וקטורית מהירה (~320ms ללא המתנה ל-LLM)</span>
+          </div>
+
+          <div class="space-y-2">
+            ${state.cues.map((cue, idx) => `
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded surface-tint-primary text-[var(--primary)] border font-semibold">${escapeHtml(cue.tag)} · ${escapeHtml(cue.scope)}</span>
+                  <button onclick="fireCueToLive(${idx})" class="px-2 py-0.5 rounded border border-[var(--border)] surface-muted-hover font-medium">
+                    הקפץ עכשיו לשיחה
+                  </button>
+                </div>
+                <div class="text-[var(--muted-foreground)]"><strong>כאשר:</strong> ${escapeHtml(cue.when)}</div>
+                <div class="font-medium"><strong>אמור:</strong> ״${escapeHtml(cue.thenSay)}״</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Inline Quick Add Cue -->
+          <div class="rounded-xl border border-[var(--border)] surface-muted p-2.5 space-y-2">
+            <div class="font-bold">+ הוספת Instant Cue אישי מהיר</div>
+            <input id="new-cue-when" type="text" placeholder="כאשר הלקוח אומר (When)..." class="w-full px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] text-xs" />
+            <input id="new-cue-then" type="text" placeholder="אז אמור (Then say)..." class="w-full px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] text-xs" />
+            <button onclick="addQuickCueFromOverlay()" class="w-full py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">
+              שמור שליף חדש
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function fireCueToLive(idx) {
+      const cue = state.cues[idx];
+      state.activeCard = {
+        id: 'cue_live_' + Date.now(),
+        type: 'cue',
+        badge: 'Instant Cue (' + cue.tag + ')',
+        title_he: cue.when,
+        text_he: '״' + cue.thenSay + '״',
+        source: 'מ-Cue ' + cue.scope + ' (זמן שליפה: 310ms)',
+        isUngroundedWarning: false,
+        feedback: null
+      };
+      state.cardCountdown = 10;
+      state.expandedTab = 'insights';
+      renderOverlay();
+    }
+
+    function addQuickCueFromOverlay() {
+      const w = document.getElementById('new-cue-when').value.trim();
+      const t = document.getElementById('new-cue-then').value.trim();
+      if (!w || !t) {
+        showToast('נא למלא גם תנאי (כאשר) וגם תשובה (אמור)');
+        return;
+      }
+      state.cues.unshift({
+        id: 'cue_' + Date.now(),
+        scope: 'אישי',
+        tag: 'מותאם',
+        when: w,
+        thenSay: t,
+        hits: 0,
+        helpfulPct: 100
+      });
+      document.getElementById('dash-cues-count').textContent = String(state.cues.length);
+      showToast('Instant Cue נשמר בהצלחה!');
+      renderOverlay();
+    }
+
+    function getFollowupDraftText() {
+      if (state.followupChannel === 'whatsapp') {
+        if (state.followupTone === 'concise') {
+          return 'היי דניאל, תודה על השיחה! כפי שסיכמנו: מדרגת Team ל-60 עמדות (~134 ₪ למושב) + פיילוט 30 יום ל-10 נציגים. שולחת זימון ליום ג׳ ב-10:00 עם רונית מה-IT לבדיקת פריסת MSI. נועה';
+        }
+        if (state.followupTone === 'professional') {
+          return 'שלום דניאל,\nתודה על הזמן שהקדשת היום. בהמשך לשיחתנו, מצורפים עיקרי ההצעה עבור 60 נציגי אקמי בע״מ במסלול Team, כולל פריסה שקטה דרך Intune וללא שמירת אודיו. אשמח לתאם שיחה טכנית קצרה עם רונית ליום שלישי הקרוב.';
+        }
+        return 'היי דניאל, שמחתי ממש לדבר! 😊\nסיכום קצר שלנו: מתחילים בפיילוט של 30 יום ל-10 נציגים בלי התחייבות כדי שתראו את הקפיצה בטיפול בהתנגדויות, ובמקביל מתאמים עם רונית מה-IT שיחה קצרה ליום שלישי על התקנת ה-MSI. שולחת עכשיו זימון ביומן!';
+      } else {
+        return 'נושא: סיכום פגישה והתנעת פיילוט «שיחה» — אקמי פתרונות בע״מ\n\nשלום דניאל,\nתודה על השיחה המצוינת היום.\n\nעיקרי הדברים שסיכמנו:\n1. מסלול Team ל-60 עמדות Windows 11 בעברית מלאה וללא אחסון שמע.\n2. פיילוט 30 יום ל-10 נציגים לבחינת אימוץ וקיצור חפיפה.\n3. צעד הבא: שיחה טכנית של 15 דקות עם רונית (IT) ביום ג׳ לבדיקת הפצת MSI ב-Intune והעברת נוסח DPA/SLA.\n\nבברכה,\nנועה מזרחי';
+      }
+    }
+
+    function renderOnboardingHtml() {
+      const step = state.onboardingStep;
+      return `
+        <div class="overlay-glass border border-[var(--border)] rounded-2xl overflow-hidden animate-card text-xs">
+          <div data-drag-handle="true" class="px-4 py-2.5 bg-[var(--sidebar)] border-b border-[var(--card-border)] flex items-center justify-between cursor-move">
+            <span class="font-bold">אשף הפעלה ראשונה (יעד ≤ 10 דקות)</span>
+            <span dir="ltr" class="font-mono text-[var(--muted-foreground)]">שלב ${step}/4</span>
+          </div>
+          <div class="p-4 space-y-3">
+            ${step === 1 ? `
+              <div class="font-bold text-sm">1. התחברות ארגונית (SSO)</div>
+              <p class="text-[var(--muted-foreground)]">זוהה טוקן פריסה ארגוני (<code>ORG_ID=acme-il</code>). התחברי עם החשבון הארגוני שלך:</p>
+              <button onclick="state.onboardingStep=2; renderOverlay();" class="w-full py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">
+                התחברות עם Microsoft Entra ID (SSO)
+              </button>
+              <button onclick="state.onboardingStep=2; renderOverlay();" class="w-full py-2 rounded-lg border border-[var(--border)] surface-muted-hover font-medium">
+                התחברות עם Google Workspace
+              </button>
+            ` : ''}
+
+            ${step === 2 ? `
+              <div class="font-bold text-sm">2. הרשאות שמע (${state.os === 'win' ? 'Windows 11' : 'macOS 15+'})</div>
+              ${state.os === 'win' ? `
+                <div class="rounded-lg p-3 surface-muted border border-[var(--card-border)] space-y-1.5">
+                  <div class="font-semibold text-[var(--success)]">✓ שמע מערכת (WASAPI Loopback): אינו דורש דרייבר או הרשאה מיוחדת</div>
+                  <div class="font-semibold text-[var(--success)]">✓ גישה למיקרופון אושרה בהגדרות הפרטיות של Windows</div>
+                </div>
+              ` : `
+                <div class="rounded-lg p-3 surface-muted border border-[var(--card-border)] space-y-1.5">
+                  <div class="font-semibold text-[var(--success)]">✓ הרשאת מיקרופון אושרה</div>
+                  <div class="font-semibold text-[var(--primary)]">✓ הרשאת System Audio Recording (Core Audio Tap 14.4+) אושרה ללא צורך ב-Screen Recording מלא</div>
+                </div>
+              `}
+              <div class="flex justify-between pt-2">
+                <button onclick="state.onboardingStep=1; renderOverlay();" class="px-3 py-1.5 rounded-lg border border-[var(--border)]">חזרה</button>
+                <button onclick="state.onboardingStep=3; renderOverlay();" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">המשך לבדיקת אודיו</button>
+              </div>
+            ` : ''}
+
+            ${step === 3 ? `
+              <div class="font-bold text-sm">3. בדיקת הפרדת ערוצים ("אני" מול "לקוח" · AC-8)</div>
+              <p class="text-[var(--muted-foreground)]">נגני צליל בדיקה כדי לוודא ששמע המחשב מזוהה כ-<strong>"לקוח"</strong> והמיקרופון כ-<strong>"אני"</strong>:</p>
+              <button onclick="state.audioTestPassed=true; renderOverlay();" class="w-full py-2 rounded-lg border border-[var(--primary)] surface-tint-primary text-[var(--primary)] font-semibold">
+                🔊 נגן דגימת קול לקוח ובדוק AEC
+              </button>
+              ${state.audioTestPassed ? `
+                <div class="rounded-lg p-2.5 border surface-tint-success space-y-1">
+                  <div class="font-semibold text-[var(--success)]">✓ ערוץ מערכת זוהה כ-"לקוח": ״שלום, אני שומע מצוין״</div>
+                  <div class="font-semibold text-[var(--success)]">✓ ערוץ מיקרופון זוהה כ-"אני" (ביטול הד AEC3 תקין — 0 כפילויות)</div>
+                </div>
+              ` : ''}
+              <div class="flex justify-between pt-2">
+                <button onclick="state.onboardingStep=2; renderOverlay();" class="px-3 py-1.5 rounded-lg border border-[var(--border)]">חזרה</button>
+                <button onclick="state.onboardingStep=4; renderOverlay();" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">המשך</button>
+              </div>
+            ` : ''}
+
+            ${step === 4 ? `
+              <div class="font-bold text-sm">4. שפה ופלייבוק ברירת מחדל</div>
+              <div class="space-y-2">
+                <label class="block">
+                  <span class="text-[var(--muted-foreground)]">שפת תמלול והצעות:</span>
+                  <select class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                    <option>עברית + מונחים באנגלית (Code-switching מומלץ)</option>
+                    <option>אנגלית בלבד</option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="text-[var(--muted-foreground)]">פלייבוק פעיל:</span>
+                  <select class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                    <option>BANT (תקציב, סמכות, צורך, לו״ז)</option>
+                    <option>MEDDPICC</option>
+                    <option>SPICED</option>
+                  </select>
+                </label>
+              </div>
+              <div class="flex justify-between pt-2">
+                <button onclick="state.onboardingStep=3; renderOverlay();" class="px-3 py-1.5 rounded-lg border border-[var(--border)]">חזרה</button>
+                <button onclick="state.onboardingStep=1; setOverlayState('S4'); showToast('האונבורדינג הושלם! החלון הצף מוכן לשיחה');" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">
+                  סיום והתחלת עבודה ✓
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // DRAG BEHAVIOR FOR FLOATING OVERLAY WINDOW
+    // =========================================================================
+    let dragOffset = { x: 0, y: 0 };
+    let currentPos = { x: 0, y: 0 };
+    let isDragging = false;
+
+    function attachDragBehavior() {
+      const win = document.getElementById('floating-copilot-window');
+      if (!win) return;
+      win.style.transform = `translate(${currentPos.x}px, ${currentPos.y}px)`;
+      const handle = win.querySelector('[data-drag-handle="true"]');
+      if (!handle) return;
+
+      handle.onpointerdown = (e) => {
+        if (e.target.closest('button, input, select')) return;
+        isDragging = true;
+        dragOffset.x = e.clientX - currentPos.x;
+        dragOffset.y = e.clientY - currentPos.y;
+        handle.setPointerCapture(e.pointerId);
+      };
+      handle.onpointermove = (e) => {
+        if (!isDragging) return;
+        currentPos.x = Math.max(-360, Math.min(260, e.clientX - dragOffset.x));
+        currentPos.y = Math.max(-40, Math.min(220, e.clientY - dragOffset.y));
+        win.style.transform = `translate(${currentPos.x}px, ${currentPos.y}px)`;
+      };
+      handle.onpointerup = () => {
+        isDragging = false;
+      };
+    }
+
+    // =========================================================================
+    // SCREEN-SHARE SELF-CHECK MODAL (PRD SECTION 9.4)
+    // =========================================================================
+    function openScreenShareTestModal() {
+      const modal = document.getElementById('screenshare-modal');
+      const body = document.getElementById('screenshare-modal-body');
+
+      if (state.os === 'win') {
+        body.innerHTML = `
+          <div class="rounded-xl p-3 border surface-tint-success space-y-1">
+            <div class="font-bold text-[var(--success)]">✓ Windows 11: החלון הצף מוסתר לחלוטין משיתוף המסך</div>
+            <p>דגל <code>SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)</code> פעיל. הלקוח ב-Zoom / Teams / Meet רואה רק את ה-CRM והמצגת שלך, ללא החלון הצף וללא ריבוע שחור.</p>
+          </div>
+          <div class="rounded-xl border border-[var(--border)] surface-muted p-4 space-y-2">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">תצוגת לכידה חיה (מה שדניאל כהן רואה כרגע ב-Zoom):</div>
+            <div class="rounded-lg bg-[var(--card)] border border-[var(--border)] p-4 flex items-center justify-between">
+              <div>
+                <div class="font-bold">Monday CRM — אקמי פתרונות בע״מ</div>
+                <div class="text-[var(--muted-foreground)]">הצעת מחיר שנתית · 60 מושבים</div>
+              </div>
+              <span class="px-2.5 py-1 rounded surface-tint-success text-[var(--success)] border font-semibold">
+                «שיחה» אינו מופיע בפריים
+              </span>
+            </div>
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <div class="rounded-xl p-3 border surface-tint-warning space-y-1.5">
+            <div class="font-bold text-[var(--warning)]">⚠ macOS 15+: שקיפות כנה — הסתרה במאמץ מיטבי בלבד</div>
+            <p>ב-macOS 15 ומעלה, מסגרת <code>ScreenCaptureKit</code> של Apple מתעלמת לעיתים מדגל <code>NSWindow.sharingType = .none</code> בשיתוף מסך מלא.</p>
+          </div>
+          <div class="rounded-xl border border-[var(--border)] surface-muted p-3.5 space-y-2">
+            <div class="font-bold">הגנות מומלצות בלחיצה אחת:</div>
+            <ul class="list-disc ps-4 space-y-1 text-[var(--muted-foreground)]">
+              <li>שתפו ב-Zoom/Meet <strong>חלון ספציפי או לשונית דפדפן</strong> במקום "כל המסך".</li>
+              <li>גררו את «שיחה» למסך המשני, או השתמשו בקיצור <kbd dir="ltr" class="px-1 rounded border">⌘⇧X</kbd> (Panic) להסתרה מיידית.</li>
+            </ul>
+          </div>
+        `;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeScreenShareTestModal() {
+      document.getElementById('screenshare-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // WEB DASHBOARD RENDERER (PRD SECTION 5, 9.9, 10, 11)
+    // =========================================================================
+    function switchDashTab(tab) {
+      state.dashTab = tab;
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      document.querySelectorAll('.dash-nav-btn').forEach(btn => {
+        const t = btn.getAttribute('data-dash-btn');
+        const base = 'dash-nav-btn text-start px-3 py-2 rounded-lg text-xs whitespace-nowrap flex items-center justify-between gap-2 transition-colors ';
+        if (t === state.dashTab) {
+          btn.className = base + 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold';
+        } else {
+          btn.className = base + 'text-[var(--foreground)] surface-muted-hover font-medium';
+        }
+      });
+
+      const el = document.getElementById('dashboard-content');
+      if (state.dashTab === 'calls') el.innerHTML = renderDashCalls();
+      else if (state.dashTab === 'knowledge') el.innerHTML = renderDashKnowledge();
+      else if (state.dashTab === 'cues') el.innerHTML = renderDashCues();
+      else if (state.dashTab === 'playbooks') el.innerHTML = renderDashPlaybooks();
+      else if (state.dashTab === 'analytics') el.innerHTML = renderDashAnalytics();
+      else if (state.dashTab === 'enterprise') el.innerHTML = renderDashEnterprise();
+    }
+
+    // --- 5.1 TAB 1: CALLS & AI COACHING FEEDBACK ---
+    function renderDashCalls() {
+      const selected = state.calls.find(c => c.id === state.selectedCallId) || state.calls[0];
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Calls List -->
+          <div class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold">שיחות אחרונות בצוות</h2>
+              <span class="text-xs text-[var(--muted-foreground)]">${state.calls.length} שיחות</span>
+            </div>
+            <div class="space-y-2">
+              ${state.calls.map(c => `
+                <button
+                  onclick="state.selectedCallId='${c.id}'; renderDashboard();"
+                  class="w-full text-start p-3 rounded-xl border transition-all text-xs space-y-1 ${c.id === selected.id ? 'surface-tint-primary border-[var(--primary)]' : 'border-[var(--card-border)] surface-muted-hover'}"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold truncate">${escapeHtml(c.customer)}</span>
+                    <span class="px-2 py-0.5 rounded font-mono font-bold ${c.score >= 8 ? 'surface-tint-success text-[var(--success)]' : 'surface-tint-warning text-[var(--warning)]'}">${c.score}/10</span>
+                  </div>
+                  <div class="text-[var(--muted-foreground)] flex items-center justify-between">
+                    <span>נציג/ה: ${escapeHtml(c.rep)}</span>
+                    <span dir="ltr">${c.duration}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs pt-1">
+                    <span>BANT: <strong>${c.bant}</strong> · דיבור נציג: <strong>${c.talkRep}%</strong></span>
+                    <span class="text-[var(--success)]">${escapeHtml(c.crm)}</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Selected Call Detail & 5-Category Coaching Feedback -->
+          <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--card-border)] pb-3">
+              <div>
+                <h3 class="text-base font-bold">${escapeHtml(selected.customer)}</h3>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                  נציג/ה: <strong>${escapeHtml(selected.rep)}</strong> · ${escapeHtml(selected.date)} · משך <span dir="ltr">${selected.duration}</span> · קצב: ${selected.wpm} מילים/דקה · מונולוג ארוך: <span dir="ltr">${selected.longestMonologue}</span>
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="state.selectedCallTab='feedback'; renderDashboard();" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.selectedCallTab === 'feedback' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border)]'}">משוב ואימון (5 קטגוריות)</button>
+                <button onclick="state.selectedCallTab='overview'; renderDashboard();" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.selectedCallTab === 'overview' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border)]'}">סיכום ו-CRM</button>
+              </div>
+            </div>
+
+            ${state.selectedCallTab === 'feedback' ? `
+              <!-- 5 Categories 0-10 -->
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                ${selected.scores5.map(sc => `
+                  <div class="rounded-xl border border-[var(--card-border)] surface-muted p-2.5 text-xs">
+                    <div class="text-[var(--muted-foreground)] truncate">${escapeHtml(sc.name)}</div>
+                    <div class="text-base font-bold mt-1 ${sc.val >= 7.5 ? 'text-[var(--success)]' : 'text-[var(--warning)]'}" dir="ltr">${sc.val} / 10</div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Coaching Moment + Convert to Team Cue (U11, U12) -->
+              <div class="rounded-xl border border-[var(--border)] p-3.5 space-y-2.5 text-xs surface-muted">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-bold text-sm">רגע אימון מזוהה (ציטוט + שורה חלופית)</span>
+                  <button
+                    onclick="convertCoachingToTeamCue(${JSON.stringify(selected.id)})"
+                    class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold"
+                  >
+                    + הפוך ל-Cue משותף לצוות
+                  </button>
+                </div>
+                <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-2.5">
+                  <span class="text-[var(--muted-foreground)] font-semibold">מה נאמר בפועל:</span>
+                  <p class="mt-0.5">${escapeHtml(selected.coachingMoment.quote)}</p>
+                </div>
+                <div class="rounded-lg p-2.5 border surface-tint-success">
+                  <span class="font-semibold text-[var(--success)]">ניסוח מומלץ לשיחה הבאה:</span>
+                  <p class="mt-0.5 font-medium">${escapeHtml(selected.coachingMoment.betterLine)}</p>
+                </div>
+                <div class="text-[var(--muted-foreground)]">
+                  <strong>מיקוד אחד לשיחה הבאה:</strong> ${escapeHtml(selected.coachingMoment.focusNext)}
+                </div>
+              </div>
+            ` : `
+              <div class="space-y-3 text-xs">
+                <div class="font-bold">סיכום מנהלים אוטומטי:</div>
+                <ul class="list-disc ps-5 space-y-1.5 leading-relaxed">
+                  ${selected.summary.map(b => `<li>${escapeHtml(b)}</li>`).join('')}
+                </ul>
+                <div class="rounded-xl p-3 border surface-tint-success flex items-center justify-between">
+                  <span>סטטוס סנכרון CRM: <strong>${escapeHtml(selected.crm)}</strong> (סיכום ומשימות נכתבו אוטומטית)</span>
+                  <span class="font-semibold text-[var(--success)]">אודיו לא נשמר (תמלול בלבד)</span>
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function convertCoachingToTeamCue(callId) {
+      const c = state.calls.find(x => x.id === callId);
+      if (!c) return;
+      state.cues.unshift({
+        id: 'cue_team_' + Date.now(),
+        scope: 'צוותי',
+        tag: 'אימון ראש צוות',
+        when: c.coachingMoment.focusNext,
+        thenSay: c.coachingMoment.betterLine,
+        hits: 0,
+        helpfulPct: 100
+      });
+      document.getElementById('dash-cues-count').textContent = String(state.cues.length);
+      showToast('רגע האימון פורסם כ-Instant Cue צוותי ומופיע כעת בחלון הצף של כל הנציגים!');
+    }
+
+    // --- 5.1 TAB 2: KNOWLEDGE BASE & RAG PLAYGROUND ---
+    function renderDashKnowledge() {
+      return `
+        <div class="space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold">מאגר ידע ארגוני (RAG · pgvector + BM25 היברידי)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">כל תשובת מחיר או תנאי עסקי חייבת לצטט מסמך מכאן — אחרת מוצגת אזהרת "לא מופיע בחומר"</p>
+              </div>
+              <button onclick="addMockDoc()" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+                + העלה מסמך (PDF / MD / URL)
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-start border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                    <th class="py-2 text-start">שם המסמך</th>
+                    <th class="py-2 text-start">הרשאה</th>
+                    <th class="py-2 text-start">גודל / מקטעים</th>
+                    <th class="py-2 text-start">סטטוס</th>
+                    <th class="py-2 text-start">עודכן</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.docs.map(d => `
+                    <tr class="border-b border-[var(--card-border)]">
+                      <td class="py-2.5 font-semibold">${escapeHtml(d.title)}</td>
+                      <td class="py-2.5"><span class="px-2 py-0.5 rounded surface-muted border border-[var(--border)]">${escapeHtml(d.scope)}</span></td>
+                      <td class="py-2.5 text-[var(--muted-foreground)]" dir="ltr">${d.size} · ${d.chunks} chunks</td>
+                      <td class="py-2.5"><span class="text-[var(--success)] font-semibold">● ${escapeHtml(d.status)}</span></td>
+                      <td class="py-2.5 text-[var(--muted-foreground)]">${escapeHtml(d.updated)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- RAG Playground ("בדיקת שאלה" - Section 5.2.3 & Stage 5) -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
+            <h3 class="text-sm font-bold">סימולטור "בדיקת שאלה" (RAG Playground)</h3>
+            <p class="text-[var(--muted-foreground)]">בדקו מה הנציג יקבל בחלון הצף עבור שאלת לקוח ואילו קטעים נשלפים ממאגר הידע:</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="testRagQuery('pricing')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] surface-muted-hover font-medium">שאלה: ״כמה עולה ל-60 נציגים במוקד?״</button>
+              <button onclick="testRagQuery('privacy')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] surface-muted-hover font-medium">שאלה: ״איפה נשמרות ההקלטות לפי תיקון 13?״</button>
+              <button onclick="testRagQuery('ungrounded')" class="px-3 py-1.5 rounded-lg border surface-tint-warning text-[var(--warning)] font-semibold">מלכודת: ״האם יש פיצוי כספי על SLA 99.99%?״</button>
+            </div>
+            <div id="rag-playground-result" class="rounded-xl border border-[var(--card-border)] surface-muted p-3.5 space-y-2">
+              <div class="font-semibold">תוצאת שליפה לדוגמה (ציון דמיון 0.92 · מחירון ארגוני 2026.pdf עמ׳ 3):</div>
+              <p>״תוכנית Team למוקדים (מינימום 10 מושבים): החל מ-149 ₪ למושב לחודש. הנחת כמות: 25+ מושבים 10%-, 100+ מושבים 20%-. פיילוט 30 יום ל-5–10 נציגים ללא התחייבות.״</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function addMockDoc() {
+      state.docs.unshift({
+        id: 'd_' + Date.now(),
+        title: 'שאלות_נפוצות_אבטחת_מידע_IT.md',
+        type: 'MD',
+        size: '310 KB',
+        chunks: 16,
+        scope: 'ארגוני',
+        status: 'מאונדקס',
+        updated: 'עכשיו'
+      });
+      showToast('המסמך חולץ, חולק למקטעים עבריים ואונדקס ב-pgvector!');
+      renderDashboard();
+    }
+
+    function testRagQuery(type) {
+      const box = document.getElementById('rag-playground-result');
+      if (!box) return;
+      if (type === 'pricing') {
+        box.innerHTML = `
+          <div class="font-semibold text-[var(--success)]">✓ נשלף מקור מאומת (דמיון היברידי: 0.93 · מחירון ארגוני 2026.pdf · עמ׳ 3)</div>
+          <p><strong>הצעה שתוצג לנציג:</strong> ״במוקד של 60 נציגים אתם זכאים לתוכנית Team כולל 10% הנחת כמות — כ-134 ₪ למושב, ואפשר להתחיל בפיילוט של 30 יום ל-10 עמדות ללא התחייבות.״</p>
+        `;
+      } else if (type === 'privacy') {
+        box.innerHTML = `
+          <div class="font-semibold text-[var(--success)]">✓ נשלף מקור מאומת (דמיון היברידי: 0.91 · מדיניות SLA ואבטחה.pdf · עמ׳ 2)</div>
+          <p><strong>הצעה שתוצג לנציג:</strong> ״אנחנו לא שומרים קובצי אודיו לעולם — השמע מוזרם לתמלול בלבד ומושלך מיד. התמלול מוצפן באזור ישראל ומוגדר למחיקה אוטומטית אחרי 90 יום.״</p>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="font-semibold text-[var(--warning)]">⚠ מעטפת Guardrail הופעלה (ציון מקסימלי 0.31 &lt; סף ביטחון 0.72)</div>
+          <p><strong>תוצאה לנציג (AC-15 — 0 הזיות מחיר/תנאים):</strong> ״לא מופיע בחומר — אין להתחייב לפיצוי SLA כספי. אמור ללקוח שתבדוק את נוסח ההסכם מול המחלקה המשפטית.״</p>
+        `;
+      }
+    }
+
+    // --- 5.1 TAB 3: INSTANT CUES ---
+    function renderDashCues() {
+      return `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold">ניהול Instant Cues (אישיים ומשותפים לצוות)</h2>
+              <p class="text-[var(--muted-foreground)]">שליפים אלו מסונכרנים בזמן אמת עם סימולטור החלון הצף (ניתן להקפיץ אותם ב-~300ms ללא קריאת LLM)</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${state.cues.map(c => `
+              <div class="rounded-xl border border-[var(--border)] surface-muted p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="px-2 py-0.5 rounded surface-tint-primary text-[var(--primary)] border font-semibold">${escapeHtml(c.tag)} · ${escapeHtml(c.scope)}</span>
+                  <span class="text-[var(--muted-foreground)]">הופיע ${c.hits} פעמים · 👍 ${c.helpfulPct}%</span>
+                </div>
+                <div><strong>כאשר הלקוח אומר:</strong> ${escapeHtml(c.when)}</div>
+                <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-2.5 font-medium">
+                  ״${escapeHtml(c.thenSay)}״
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5.1 TAB 4: PLAYBOOKS ---
+    function renderDashPlaybooks() {
+      const templates = {
+        BANT: [
+          { f: 'Budget (תקציב)', q: 'מה מסגרת התקציב שהגדרתם לפתרון השנה?', crit: 'ציין סכום בש״ח/דולר או אישור תקציבי', w: '25%' },
+          { f: 'Authority (סמכות)', q: 'מי עוד מלבדך מעורב באישור (IT / אבטחת מידע / כספים)?', crit: 'צוינו בעלי התפקידים המאשרים', w: '25%' },
+          { f: 'Need (צורך)', q: 'איפה הנציגים מאבדים היום הכי הרבה עסקאות בשיחה?', crit: 'זוהה כאב עסקי מדיד', w: '30%' },
+          { f: 'Timing (לו״ז)', q: 'מתי תרצו לעלות לאוויר עם הצוות?', crit: 'צוין תאריך או רבעון יעד', w: '20%' }
+        ],
+        MEDDPICC: [
+          { f: 'Metrics (מדדים)', q: 'בכמה אחוז תרצו לשפר את יחס הסגירה במוקד?', crit: 'מדד כמותי מוגדר', w: '20%' },
+          { f: 'Economic Buyer', q: 'מי חותם בפועל על ההזמנה השנתית?', crit: 'שם ותפקיד חותם', w: '20%' },
+          { f: 'Paper Process & IT', q: 'אילו בדיקות אבטחה ו-DPA נדרשות אצלכם לפני התקנת MSI?', crit: 'תהליך רכש ו-IT ממופה', w: '30%' },
+          { f: 'Champion (תומך)', q: 'מי מראשי הצוות יוביל איתנו את הפיילוט?', crit: 'מוביל פנימי מזוהה', w: '30%' }
+        ]
+      };
+      const rows = templates[state.selectedPlaybookTemplate] || templates.BANT;
+
+      return `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold">עורך פלייבוקים (מילוי אוטומטי בזמן שיחה)</h2>
+              <p class="text-[var(--muted-foreground)]">השדות מסומנים אוטומטית כשהלקוח עונה, ומתזכרים את הנציג 5 דקות לפני סוף פגישת יומן</p>
+            </div>
+            <div class="inline-flex rounded-lg p-1 surface-muted border border-[var(--border)]">
+              <button onclick="state.selectedPlaybookTemplate='BANT'; renderDashboard();" class="px-3 py-1 rounded font-semibold ${state.selectedPlaybookTemplate === 'BANT' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : ''}">BANT</button>
+              <button onclick="state.selectedPlaybookTemplate='MEDDPICC'; renderDashboard();" class="px-3 py-1 rounded font-semibold ${state.selectedPlaybookTemplate === 'MEDDPICC' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : ''}">MEDDPICC</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${rows.map(r => `
+              <div class="rounded-xl border border-[var(--card-border)] surface-muted p-3 grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                <div class="md:col-span-3 font-bold">${escapeHtml(r.f)}</div>
+                <div class="md:col-span-5"><strong>שאלה מומלצת:</strong> ״${escapeHtml(r.q)}״</div>
+                <div class="md:col-span-3 text-[var(--muted-foreground)]">קריטריון: ${escapeHtml(r.crit)}</div>
+                <div class="md:col-span-1 text-end font-mono font-bold">${r.w}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5.1 TAB 5: TEAM ANALYTICS ---
+    function renderDashAnalytics() {
+      return `
+        <div class="space-y-4 text-xs">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+              <div class="text-[var(--muted-foreground)]">אימוץ שבועי פעיל במוקד</div>
+              <div class="text-xl font-bold mt-1 text-[var(--success)]" dir="ltr">84%</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">55 מתוך 65 נציגים (יעד בטא ≥ 60%)</div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+              <div class="text-[var(--muted-foreground)]">חביון הצעה ראשונה (p50)</div>
+              <div class="text-xl font-bold mt-1 text-[var(--primary)]" dir="ltr">1.18s</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">p95: 2.14s (עומד ביעד ≤ 2.5s)</div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+              <div class="text-[var(--muted-foreground)]">דירוג "הצעה מועילה" (👍)</div>
+              <div class="text-xl font-bold mt-1" dir="ltr">81%</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">מתוך 1,420 כרטיסים השבוע</div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+              <div class="text-[var(--muted-foreground)]">כיסוי פלייבוק BANT ממוצע</div>
+              <div class="text-xl font-bold mt-1" dir="ltr">78%</div>
+              <div class="text-[var(--success)] mt-0.5">+24% מאז השקת החלון הצף</div>
+            </div>
+          </div>
+
+          <!-- SVG Chart + Rep Attention Table -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <h3 class="text-sm font-bold">התנגדויות נפוצות השבוע ושיעור מענה מוצלח</h3>
+              <div class="w-full overflow-x-auto">
+                <svg viewBox="0 0 420 190" class="w-full min-w-[320px]" role="img" aria-label="גרף התנגדויות נפוצות">
+                  <g font-size="12" fill="var(--foreground)">
+                    <text x="410" y="28" text-anchor="end">יקר לנו / אין תקציב (86%)</text>
+                    <rect x="20" y="14" width="210" height="18" rx="4" fill="var(--chart-1)" />
+
+                    <text x="410" y="72" text-anchor="end">תשלחו מידע בוואטסאפ (79%)</text>
+                    <rect x="20" y="58" width="185" height="18" rx="4" fill="var(--chart-2)" />
+
+                    <text x="410" y="116" text-anchor="end">אישור אבטחת מידע ו-IT (92%)</text>
+                    <rect x="20" y="102" width="225" height="18" rx="4" fill="var(--chart-3)" />
+
+                    <text x="410" y="160" text-anchor="end">צריך להתייעץ עם שותף (68%)</text>
+                    <rect x="20" y="146" width="160" height="18" rx="4" fill="var(--chart-4)" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <h3 class="text-sm font-bold">ביצועי נציגים וזיהוי "דורש תשומת לב"</h3>
+              <div class="space-y-2">
+                <div class="rounded-lg p-2.5 border border-[var(--card-border)] surface-muted flex items-center justify-between">
+                  <div>
+                    <div class="font-bold">שירה דגן</div>
+                    <div class="text-[var(--muted-foreground)]">BANT: 94% · יחס דיבור: 47%</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded surface-tint-success text-[var(--success)] font-bold">ציון 9.1</span>
+                </div>
+                <div class="rounded-lg p-2.5 border border-[var(--card-border)] surface-muted flex items-center justify-between">
+                  <div>
+                    <div class="font-bold">נועה מזרחי</div>
+                    <div class="text-[var(--muted-foreground)]">BANT: 85% · יחס דיבור: 58%</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded surface-tint-success text-[var(--success)] font-bold">ציון 8.2</span>
+                </div>
+                <div class="rounded-lg p-2.5 border surface-tint-warning flex items-center justify-between">
+                  <div>
+                    <div class="font-bold">עומר שדה · דורש אימון</div>
+                    <div class="text-[var(--warning)] font-medium">התראה: דיבור נציג 74% (&gt;70%) וכיסוי Authority חסר</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-bold">ציון 6.1</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- 5.1 TAB 6: ENTERPRISE DEPLOYMENT (MSI/PKG), PRIVACY (AMENDMENT 13) & AUDIT LOG ---
+    function renderDashEnterprise() {
+      const p = state.policy;
+      const msiCmd = `msiexec /i Shicha-1.0.0-x64.msi /qn /norestart ORG_ID=${p.orgId} ENROLLMENT_TOKEN=tok_live_9x81 DATA_REGION=${p.dataRegion} AUTOUPDATE=${p.autoUpdate ? 1 : 0} FORCE_CONSENT=${p.forceConsentBanner ? 1 : 0} EPHEMERAL=${p.disableTranscriptStorage ? 1 : 0} DEFAULT_LANG=he`;
+
+      return `
+        <div class="space-y-4 text-xs">
+          <!-- Silent Deployment & Central IT Policy Generator (Section 9.9) -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div>
+              <h2 class="text-base font-bold">פריסה שקטה למוקדים ומדיניות IT מרכזית (GPO / Intune / Jamf)</h2>
+              <p class="text-[var(--muted-foreground)]">שינוי המתגים מעדכן מיד את פקודת ה-MSI וגם את התנהגות החלון הצף בסימולטור (למשל חובת באנר הסכמה ב-S2)</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <label class="rounded-lg border border-[var(--card-border)] surface-muted p-3 flex items-center justify-between cursor-pointer">
+                <span>חובת אישור הודעת הסכמה (<code>ForceConsentBanner</code>)</span>
+                <input type="checkbox" ${p.forceConsentBanner ? 'checked' : ''} onchange="state.policy.forceConsentBanner=this.checked; renderDashboard();" class="accent-[var(--primary)]" />
+              </label>
+              <label class="rounded-lg border border-[var(--card-border)] surface-muted p-3 flex items-center justify-between cursor-pointer">
+                <span>מצב אפמרלי ללא שמירת תמלול (<code>DisableTranscriptStorage</code>)</span>
+                <input type="checkbox" ${p.disableTranscriptStorage ? 'checked' : ''} onchange="state.policy.disableTranscriptStorage=this.checked; renderDashboard();" class="accent-[var(--primary)]" />
+              </label>
+              <label class="rounded-lg border border-[var(--card-border)] surface-muted p-3 flex items-center justify-between cursor-pointer">
+                <span>עדכון אוטומטי בלקוח (כבוי לניהול Intune)</span>
+                <input type="checkbox" ${p.autoUpdate ? 'checked' : ''} onchange="state.policy.autoUpdate=this.checked; renderDashboard();" class="accent-[var(--primary)]" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block">
+                <span class="font-semibold">אזור שהות ועיבוד נתונים (Data Residency · סעיף 10.4):</span>
+                <select onchange="state.policy.dataRegion=this.value; renderDashboard();" class="mt-1 w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+                  <option value="il" ${p.dataRegion === 'il' ? 'selected' : ''}>Israeli-only (ליבה ב-AWS il-central-1 + Whisper-ivrit מקומי)</option>
+                  <option value="eu" ${p.dataRegion === 'eu' ? 'selected' : ''}>Regional EU (ליבה בישראל + ספקי STT/LLM באירופה בלבד)</option>
+                  <option value="standard" ${p.dataRegion === 'standard' ? 'selected' : ''}>Standard (ליבה בישראל + Soniox/Anthropic תחת DPA ו-Zero-retention)</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="font-semibold">מדיניות שמירת תמלולים:</span>
+                <select onchange="state.policy.retentionDays=this.value; renderDashboard();" class="mt-1 w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)]" ${p.disableTranscriptStorage ? 'disabled' : ''}>
+                  <option value="90" ${p.retentionDays === '90' ? 'selected' : ''}>90 יום (ברירת מחדל מחמירה לישראל) — אודיו לא נשמר לעולם</option>
+                  <option value="30" ${p.retentionDays === '30' ? 'selected' : ''}>30 יום</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Generated Silent MSI Command -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">פקודת התקנה שקטה מוכנה ל-Windows (MSI per-machine):</span>
+                <button onclick="navigator.clipboard?.writeText(${JSON.stringify(msiCmd)}); showToast('פקודת msiexec הועתקה!');" class="px-2.5 py-1 rounded border border-[var(--border)] surface-muted-hover font-medium">העתק פקודה</button>
+              </div>
+              <pre dir="ltr" class="p-3 rounded-lg surface-muted border border-[var(--card-border)] font-mono text-xs overflow-x-auto text-[var(--code-foreground)]">${escapeHtml(msiCmd)}</pre>
+            </div>
+          </div>
+
+          <!-- Israeli Privacy Law Amendment 13, DSAR & Audit Log (Section 10 & 11) -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">פרטיות, תיקון 13 לחוק הגנת הפרטיות ויומן גישה (Audit Log)</h3>
+                <p class="text-[var(--muted-foreground)]">זכויות נושא מידע (DSAR), אי-אימון מודלים (Zero-training), ותיעוד מלא של כל צפייה או מחיקה</p>
+              </div>
+              <button onclick="triggerMockDsarDelete()" class="px-3 py-1.5 rounded-lg border surface-tint-error text-[var(--error)] font-semibold">
+                בצע מחיקת DSAR לדוגמה
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-start border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                    <th class="py-2 text-start">חותמת זמן</th>
+                    <th class="py-2 text-start">מבצע הפעולה</th>
+                    <th class="py-2 text-start">סוג פעולה</th>
+                    <th class="py-2 text-start">משאב מושפע</th>
+                    <th class="py-2 text-start">IP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.auditLogs.map(log => `
+                    <tr class="border-b border-[var(--card-border)]">
+                      <td class="py-2 font-mono" dir="ltr">${escapeHtml(log.ts)}</td>
+                      <td class="py-2 font-semibold">${escapeHtml(log.actor)}</td>
+                      <td class="py-2">${escapeHtml(log.action)}</td>
+                      <td class="py-2 text-[var(--muted-foreground)]">${escapeHtml(log.target)}</td>
+                      <td class="py-2 font-mono text-[var(--muted-foreground)]" dir="ltr">${escapeHtml(log.ip)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function triggerMockDsarDelete() {
+      state.auditLogs.unshift({
+        ts: '08.12.2026 14:48',
+        actor: 'רונית לוי (Admin / DPO)',
+        action: 'מחיקת DSAR מיידית',
+        target: 'תמלול, סיכום ואינדקס וקטורי הוסרו לצמיתות (< 24 שעות SLA)',
+        ip: '10.24.1.04'
+      });
+      showToast('בוצעה מחיקת DSAR מלאה ונרשמה ביומן הביקורת (Audit Log)');
+      renderDashboard();
+    }
+
+    // Initialize prototype on load
+    renderOverlay();
+  </script>
+</body>
+</html>

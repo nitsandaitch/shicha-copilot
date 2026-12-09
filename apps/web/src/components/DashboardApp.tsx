@@ -443,8 +443,29 @@ export function DashboardApp({
           })}
         </nav>
 
-        <div style={{ marginBlockStart: 'auto', fontSize: 11, color: '#94a3b8' }}>
-          ללא שמירת אודיו · בידוד דיירים (RLS) · Audit Log מלא
+        <div style={{ marginBlockStart: 'auto', display: 'grid', gap: 10 }}>
+          <a
+            href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/overlay-demo.html`}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: 'block',
+              textAlign: 'center',
+              padding: '9px 12px',
+              borderRadius: 8,
+              background: '#1e293b',
+              border: '1px solid #334155',
+              color: '#38bdf8',
+              textDecoration: 'none',
+              fontSize: 13,
+              fontWeight: 600
+            }}
+          >
+            פתח סימולטור חלון צף (Overlay) ↗
+          </a>
+          <div style={{ fontSize: 11, color: '#94a3b8' }}>
+            ללא שמירת אודיו · בידוד דיירים (RLS) · Audit Log מלא
+          </div>
         </div>
       </aside>
 
