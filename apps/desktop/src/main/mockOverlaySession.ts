@@ -2,6 +2,8 @@ import {
   BRAND_CONFIG,
   MockLLMProvider,
   redactHebrewPII,
+  type PlaybookUpdate,
+  type PostCallWrapUpResult,
   type SuggestionOutput,
   type TranscriptEvent
 } from '@shicha/shared';
@@ -441,5 +443,32 @@ export class MockOverlaySession {
       },
       ...this.askAiHistory
     ];
+  }
+
+  public applyPlaybookUpdates(updates: readonly PlaybookUpdate[]): void {
+    if (updates.length === 0) {
+      return;
+    }
+    this.playbook = this.playbook.map((field) => {
+      const match = updates.find((u) => u.field === field.key);
+      return match ? { ...field, filled: true, value: match.value } : field;
+    });
+  }
+
+  public applyPostCallWrapUp(result: PostCallWrapUpResult): void {
+    this.wrapUp = {
+      summaryBulletsHe: result.summaryBulletsHe,
+      actionItems: result.actionItems.map((a) => ({
+        id: a.id,
+        titleHe: a.titleHe,
+        owner: a.owner,
+        done: false,
+        priority: a.priority
+      })),
+      matchedCrmAccount: this.wrapUp.matchedCrmAccount,
+      crmSynced: false,
+      scoreOutOf10: result.feedback.overallScore ?? this.wrapUp.scoreOutOf10,
+      postCall: result
+    };
   }
 }

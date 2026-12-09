@@ -430,6 +430,14 @@ export class OverlayController {
               this.emitSnapshot();
             }
           },
+          onPlaybookUpdate: (updates) => {
+            this.session.applyPlaybookUpdates(updates);
+            this.emitSnapshot();
+          },
+          onWrapUp: (wrapUp) => {
+            this.session.applyPostCallWrapUp(wrapUp);
+            this.emitSnapshot();
+          },
           onFailover: (noticeHe, toProvider) => {
             this.liveTranscription = {
               ...this.liveTranscription,

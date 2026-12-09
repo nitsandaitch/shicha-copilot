@@ -143,6 +143,11 @@ pnpm --filter @shicha/gateway start
 
 נתיבי REST מאומתי-JWT (`Authorization: Bearer <jwt>`, דייר נגזר אך ורק מהטוקן): `GET /api/knowledge/docs`, `POST /api/knowledge/upload` (PDF/TXT/MD), `POST /api/knowledge/url`, `DELETE /api/knowledge/docs/:docId`, ו-`POST /api/knowledge/playground` ("בדיקת שאלה").
 
+## פלייבוקים ותוצרי אחרי-שיחה (שלב 6)
+
+- פלייבוקים (BANT, SPICED ופלייבוקים מותאמים פר-ארגון): `GET /api/playbooks`, `POST /api/playbooks`.
+- תוצרי Wrap-up (סיכום, key points, משימות עם אחראי/עדיפות, משוב 0–10 ב-5 קטגוריות מותנה ב-≥ 10 קטעים, וטיוטות מייל/WhatsApp ב-3 סגנונות): נוצרים אוטומטית ב-WebSocket (`call.wrapup`) בסיום שיחה וכן דרך `POST /api/calls/:callId/wrapup` ו-`GET /api/calls/:callId/wrapup`.
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.

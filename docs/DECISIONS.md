@@ -48,3 +48,9 @@
 |---|---|---|---|
 | **D-016** | בידוד דיירים קשיח באמצעות PostgreSQL `FORCE ROW LEVEL SECURITY` + תפקיד `NOBYPASSRLS` | כל שאילתה ב-`PostgresKnowledgeStore` רצה בתוך טרנזקציה שמגדירה `SELECT set_config('app.current_tenant_id', $1, true)` לפי `claims.tid` מה-JWT בלבד, מול תפקיד `shicha_app` (`NOBYPASSRLS`) ומדיניות `FORCE ROW LEVEL SECURITY` עם `NULLIF` (default-deny אם לא הוגדר דייר). `InMemoryRlsKnowledgeStore` מממש אותו חוזה לפיתוח ובדיקות ללא Docker. | מונע דליפת מידע בין ארגונים גם במקרה של באג ב-`WHERE`, ועומד בדרישות הפרדת הדיירים בסעיפים 10–11 ובדיקת בידוד דיירים של שלב 5. |
 | **D-017** | חיפוש היברידי עברי (pgvector HNSW + FTS/pg_trgm + Okapi BM25 ב-RRF) ו-`pdfjs-dist` ללא native `canvas` | איחוד תוצאות וקטוריות (`384` ממדים) ולקסיקליות (טוקניזציה עברית עם קילוף תחיליות `ו/ה/ב/ל/מ/כ/ש` ו-char 3-grams) באמצעות Reciprocal Rank Fusion + סף רלוונטיות למניעת false-positive במלכודות AC-15. חילוץ PDF נעשה עם `pdfjs-dist` טהור-JS (עם `canvas: false` ב-`pnpm-workspace.yaml`) וייבוא URL מוגן בחסימת SSRF. | דיוק גבוה בעברית משולבת אנגלית (code-switching), אפס תלויות C++ שבירות ב-PDF, ושמירת מספרי עמודים לציטוט מקור מדויק בכרטיס. |
+
+## שלב 6 — Playbook ואחרי-שיחה (Post-Call)
+
+| מזהה | נושא | החלטה | נימוק והתאמה ל-PRD |
+|---|---|---|---|
+| **D-018** | מילוי Playbook דו-שכבתי + תור Wrap-up עם שער ≥ 10 קטעים (AC-19, AC-20) | `LivePlaybookTracker` ממלא אוטומטית שדות BANT ופלייבוקים מותאמים (לפי מילות מפתח וישויות מדברי הלקוח בלבד, ללא מילוי שווא משאלות הנציג) וממזג `playbook_updates` מ-Claude, תוך שידור `playbook.update` חי ל-Overlay. בסיום שיחה `PostCallJobQueue` ב-`@shicha/worker` מפיק תוצר מלא תוך מילישניות, אוכף סף ≥ 10 קטעים למשוב 5 קטגוריות, ומייצר קישורי `wa.me` לשליחה ידנית בלבד. | עמידה מלאה ב-AC-19, AC-20 וסעיף 6.5 (אי-שליחה אוטומטית ב-WhatsApp + "הפוך משוב ל-Cue"). |

@@ -10,6 +10,8 @@ import {
   SpeechOnsetLatencyTracker,
   type ClientControlMessageInput,
   type LatencySummary,
+  type PlaybookUpdate,
+  type PostCallWrapUpResult,
   type RetrievedDocInput,
   type SessionCueInput,
   type SessionPlaybookField,
@@ -40,6 +42,8 @@ export interface LiveGatewayCallbacks {
     readonly requestId?: string;
     readonly timings: SuggestionTimings;
   }) => void;
+  readonly onPlaybookUpdate?: (updates: readonly PlaybookUpdate[], coveragePct: number) => void;
+  readonly onWrapUp?: (wrapUp: PostCallWrapUpResult) => void;
   readonly onFailover: (noticeHe: string, toProvider: string) => void;
   readonly onError: (messageHe: string, fatal: boolean) => void;
   readonly onDisconnected: (reasonHe?: string) => void;
@@ -259,6 +263,14 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
             });
             break;
           }
+
+          case 'playbook.update':
+            callbacks.onPlaybookUpdate?.(msg.updates, msg.coveragePct);
+            break;
+
+          case 'call.wrapup':
+            callbacks.onWrapUp?.(msg.wrapUp);
+            break;
 
           case 'stt.failover':
             callbacks.onFailover(msg.reasonHe, msg.to);

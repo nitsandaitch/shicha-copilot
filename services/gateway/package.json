@@ -16,6 +16,7 @@
   "dependencies": {
     "@fastify/websocket": "^11.3.8",
     "@shicha/shared": "workspace:*",
+    "@shicha/worker": "workspace:*",
     "fastify": "^5.12.8",
     "jose": "^5.10.0",
     "pdfjs-dist": "^4.10.38",

@@ -13,9 +13,11 @@ import {
   type STTStream,
   type TranscriptEvent
 } from '@shicha/shared';
+import { PostCallJobQueue } from '@shicha/worker';
 import type { AuthClaims } from './auth.js';
 import { StreamingMockLLMProvider } from './llm/mockLlmProvider.js';
 import { SuggestionOrchestrator } from './orchestrator/orchestrator.js';
+import { LivePlaybookTracker } from './orchestrator/playbookTracker.js';
 import type { KnowledgeBaseService } from './rag/knowledgeService.js';
 import { FailoverSTTProvider, type FailoverEvent } from './stt/failoverProvider.js';
 
@@ -26,6 +28,7 @@ export interface LiveSessionOptions {
   readonly fallbackStt: STTProvider | null;
   readonly llmProvider?: LLMProvider;
   readonly knowledgeService?: KnowledgeBaseService;
+  readonly postCallQueue?: PostCallJobQueue;
   readonly defaultKeyterms: readonly string[];
   readonly forbiddenTerms?: readonly string[];
   readonly onClosed?: (stats: { readonly sessionId: string | null; readonly samples: number }) => void;
@@ -33,13 +36,13 @@ export interface LiveSessionOptions {
 }
 
 /**
- * מנהל סשן WebSocket חי אחד של נציג (שלב 3 + שלב 4 + שלב 5):
+ * מנהל סשן WebSocket חי אחד של נציג (שלבים 3–6):
  * - פותח שני זרמי STT מקבילים (ערוץ 'rep' = מיקרופון / "אני", ערוץ 'customer' = מערכת / "לקוח")
  * - מריץ Failover אוטומטי מ-Soniox ל-Deepgram (או Mock) בלי לאבד מילים
  * - מפעיל את SuggestionOrchestrator עם שליפת RAG היברידית מבודדת-דייר (`claims.tid`)
- * - מטפל בבקשות `ai.ask` (עקיפת rate-limit לפי AC-16) וב-`session.context` (Cues/Playbook/Docs)
- * - מסנן PII עברי (ת"ז, אשראי, טלפון, IBAN) לפני שידור ולפני שליחה ל-LLM
- * - לעולם אינו כותב אודיו לדיסק (AC-27)
+ * - ממלא אוטומטית פלייבוק BANT/מותאם בזמן אמת ומשדר `playbook.update`
+ * - מייצר בסיום שיחה `call.wrapup` מלא (סיכום, משימות, משוב 0–10, טיוטות מייל/WhatsApp)
+ * - מסנן PII עברי ולעולם אינו כותב אודיו לדיסק (AC-27)
  */
 export class LiveGatewaySession {
   private readonly socket: WebSocket;
@@ -47,10 +50,13 @@ export class LiveGatewaySession {
   private readonly primaryStt: STTProvider;
   private readonly fallbackStt: STTProvider | null;
   private readonly llmProvider: LLMProvider;
+  private readonly postCallQueue: PostCallJobQueue;
   private readonly defaultKeyterms: readonly string[];
   private readonly onClosed?: (stats: { readonly sessionId: string | null; readonly samples: number }) => void;
   private readonly now: () => number;
   private readonly latencyTracker = new SpeechOnsetLatencyTracker();
+  private readonly playbookTracker = new LivePlaybookTracker();
+  private readonly finalTranscriptLog: TranscriptEvent[] = [];
   private readonly orchestrator: SuggestionOrchestrator;
 
   private sessionId: string | null = null;
@@ -65,6 +71,7 @@ export class LiveGatewaySession {
     this.primaryStt = options.primaryStt;
     this.fallbackStt = options.fallbackStt;
     this.llmProvider = options.llmProvider ?? new StreamingMockLLMProvider();
+    this.postCallQueue = options.postCallQueue ?? new PostCallJobQueue();
     this.defaultKeyterms = options.defaultKeyterms;
     this.onClosed = options.onClosed;
     this.now = options.now ?? Date.now;
@@ -72,6 +79,7 @@ export class LiveGatewaySession {
     const knowledgeService = options.knowledgeService;
     this.orchestrator = new SuggestionOrchestrator({
       llmProvider: this.llmProvider,
+      playbook: this.playbookTracker.getSessionFields(),
       forbiddenTerms: options.forbiddenTerms,
       ...(knowledgeService
         ? {
@@ -97,6 +105,17 @@ export class LiveGatewaySession {
         onSuggestion: ({ card, isAskAi, requestId, timings }) => {
           if (this.closed) {
             return;
+          }
+          if (card.playbook_updates.length > 0) {
+            const applied = this.playbookTracker.applyExplicitUpdates(card.playbook_updates);
+            if (applied.length > 0) {
+              this.orchestrator.updateContext({ playbook: this.playbookTracker.getSessionFields() });
+              this.send({
+                type: 'playbook.update',
+                updates: applied,
+                coveragePct: this.playbookTracker.getCoveragePct()
+              });
+            }
           }
           this.send({
             type: 'suggestion',
@@ -285,6 +304,19 @@ export class LiveGatewaySession {
         ...(onsetLatency !== undefined ? { gatewayOnsetLatencyMs: onsetLatency } : {})
       });
 
+      if (sanitizedEvent.isFinal) {
+        this.finalTranscriptLog.push(sanitizedEvent);
+        const pbUpdates = this.playbookTracker.ingestTurn(sanitizedEvent);
+        if (pbUpdates.length > 0) {
+          this.orchestrator.updateContext({ playbook: this.playbookTracker.getSessionFields() });
+          this.send({
+            type: 'playbook.update',
+            updates: pbUpdates,
+            coveragePct: this.playbookTracker.getCoveragePct()
+          });
+        }
+      }
+
       // הזנת האירוע למתזמר ההצעות בזמן אמת (שלב 4)
       void this.orchestrator.onTranscriptEvent(sanitizedEvent).catch((err: unknown) => {
         if (!this.closed) {
@@ -365,6 +397,20 @@ export class LiveGatewaySession {
     this.orchestrator.dispose();
     await Promise.allSettled(toClose.map((s) => s.close()));
     if (notifyClient && activeId) {
+      if (this.finalTranscriptLog.length > 0) {
+        try {
+          const wrapUp = await this.postCallQueue.enqueueAndRun({
+            callId: activeId,
+            tenantId: this.claims.tid,
+            repName: this.claims.sub,
+            transcript: this.finalTranscriptLog,
+            playbookSummary: this.playbookTracker.getWrapUpSummary()
+          });
+          this.send({ type: 'call.wrapup', wrapUp });
+        } catch {
+          // אי-כשל בסגירת סשן גם אם תור ה-Wrap-up נכשל
+        }
+      }
       this.send({
         type: 'session.ended',
         sessionId: activeId,

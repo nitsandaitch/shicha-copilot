@@ -1,18 +1,25 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import websocket from '@fastify/websocket';
 import {
+  CreatePlaybookRequestSchema,
   KnowledgeUploadRequestSchema,
   KnowledgeUrlImportRequestSchema,
   LIVE_WS_PATH,
   RagPlaygroundRequestSchema,
+  TranscriptEventSchema,
   type LLMProvider,
   type STTProvider
 } from '@shicha/shared';
+import { PostCallJobQueue } from '@shicha/worker';
 import { z } from 'zod';
 import { extractBearerToken, GatewayAuth, type AuthClaims } from './auth.js';
 import type { GatewayConfig } from './config.js';
 import { LiveGatewaySession } from './liveSession.js';
 import { createLlmProvider } from './llm/factory.js';
+import {
+  LivePlaybookTracker,
+  TenantPlaybookRegistry
+} from './orchestrator/playbookTracker.js';
 import { createKnowledgeBaseService } from './rag/factory.js';
 import type { KnowledgeBaseService } from './rag/knowledgeService.js';
 import { createSttProviders } from './stt/factory.js';
@@ -23,6 +30,8 @@ export interface GatewayServerOptions {
   readonly fallbackStt?: STTProvider | null;
   readonly llmProvider?: LLMProvider;
   readonly knowledgeService?: KnowledgeBaseService;
+  readonly postCallQueue?: PostCallJobQueue;
+  readonly playbookRegistry?: TenantPlaybookRegistry;
   readonly logger?: boolean;
 }
 
@@ -30,6 +39,8 @@ export interface RunningGatewayServer {
   readonly app: FastifyInstance;
   readonly auth: GatewayAuth;
   readonly knowledgeService: KnowledgeBaseService;
+  readonly postCallQueue: PostCallJobQueue;
+  readonly playbookRegistry: TenantPlaybookRegistry;
   readonly address: () => string;
   readonly wsUrl: () => string;
   readonly close: () => Promise<void>;
@@ -39,6 +50,14 @@ const DevTokenBodySchema = z.object({
   sub: z.string().min(1).max(80).default('rep_local_dev'),
   tid: z.string().min(1).max(80).default('tenant_local_dev'),
   role: z.enum(['rep', 'manager', 'admin']).default('rep')
+});
+
+const WrapUpGenerateBodySchema = z.object({
+  repName: z.string().max(80).optional(),
+  customerName: z.string().max(80).optional(),
+  playbookId: z.string().max(64).optional(),
+  durationSeconds: z.number().nonnegative().optional(),
+  transcript: z.array(TranscriptEventSchema).min(1).max(5000)
 });
 
 declare module 'fastify' {
@@ -57,6 +76,8 @@ export async function createGatewayServer(
   const fallbackStt = options.fallbackStt !== undefined ? options.fallbackStt : autoProviders.fallback;
   const llmProvider = options.llmProvider ?? createLlmProvider(config);
   const knowledgeService = options.knowledgeService ?? createKnowledgeBaseService(config);
+  const postCallQueue = options.postCallQueue ?? new PostCallJobQueue();
+  const playbookRegistry = options.playbookRegistry ?? new TenantPlaybookRegistry();
 
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 12 * 1024 * 1024 });
   await app.register(websocket, {
@@ -187,6 +208,74 @@ export async function createGatewayServer(
     return reply.code(200).send(result);
   });
 
+  // ============================================================================
+  // שלב 6 — פלייבוקים (BANT + מותאם) ותוצרי אחרי-שיחה (Wrap-Up)
+  // ============================================================================
+  app.get('/api/playbooks', { preHandler: requireHttpAuth }, async (req) => {
+    return { playbooks: playbookRegistry.listForTenant(req.authClaims!.tid) };
+  });
+
+  app.post('/api/playbooks', { preHandler: requireHttpAuth }, async (req, reply) => {
+    const parsed = CreatePlaybookRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'INVALID_PLAYBOOK',
+        messageHe: 'מבנה הפלייבוק אינו תקין',
+        issues: parsed.error.issues
+      });
+    }
+    const playbook = playbookRegistry.createForTenant(req.authClaims!.tid, parsed.data);
+    return reply.code(201).send({ playbook });
+  });
+
+  app.post<{ Params: { callId: string } }>(
+    '/api/calls/:callId/wrapup',
+    { preHandler: requireHttpAuth },
+    async (req, reply) => {
+      const parsed = WrapUpGenerateBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'INVALID_WRAPUP_INPUT',
+          messageHe: 'נדרש תמלול תקין ליצירת סיכום ומשוב אחרי שיחה'
+        });
+      }
+      const tenantId = req.authClaims!.tid;
+      const template = parsed.data.playbookId
+        ? (playbookRegistry.findForTenant(tenantId, parsed.data.playbookId) ?? undefined)
+        : undefined;
+      const tracker = new LivePlaybookTracker(template);
+      for (const ev of parsed.data.transcript) {
+        tracker.ingestTurn(ev);
+      }
+
+      const wrapUp = await postCallQueue.enqueueAndRun({
+        callId: req.params.callId,
+        tenantId,
+        repName: parsed.data.repName ?? req.authClaims!.sub,
+        customerName: parsed.data.customerName,
+        durationSeconds: parsed.data.durationSeconds,
+        transcript: parsed.data.transcript,
+        playbookSummary: tracker.getWrapUpSummary()
+      });
+      return reply.code(200).send({ wrapUp });
+    }
+  );
+
+  app.get<{ Params: { callId: string } }>(
+    '/api/calls/:callId/wrapup',
+    { preHandler: requireHttpAuth },
+    async (req, reply) => {
+      const wrapUp = postCallQueue.getWrapUpForTenant(req.authClaims!.tid, req.params.callId);
+      if (!wrapUp) {
+        return reply.code(404).send({
+          error: 'WRAPUP_NOT_FOUND',
+          messageHe: 'לא נמצא סיכום שיחה לשיחה זו בארגון'
+        });
+      }
+      return reply.code(200).send({ wrapUp });
+    }
+  );
+
   app.get(
     LIVE_WS_PATH,
     {
@@ -243,6 +332,7 @@ export async function createGatewayServer(
         fallbackStt,
         llmProvider,
         knowledgeService,
+        postCallQueue,
         defaultKeyterms: config.defaultKeyterms,
         forbiddenTerms: config.forbiddenTerms,
         onClosed: () => {
@@ -266,6 +356,8 @@ export async function createGatewayServer(
     app,
     auth,
     knowledgeService,
+    postCallQueue,
+    playbookRegistry,
     address: () => defaultHttpUrl,
     wsUrl: () => `${defaultHttpUrl.replace(/^http/, 'ws')}${LIVE_WS_PATH}`,
     async close(): Promise<void> {

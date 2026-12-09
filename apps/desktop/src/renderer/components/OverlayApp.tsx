@@ -342,8 +342,15 @@ export function OverlayApp(): React.JSX.Element {
     );
   }
 
-  // S6: Wrap-up (Post-call)
+  // S6: Wrap-up (Post-call — AC-19 & AC-20)
   if (snapshot.state === 'S6_WRAP_UP') {
+    const postCall = snapshot.wrapUp.postCall;
+    const feedback = postCall?.feedback;
+    const scoreLabel =
+      feedback && !feedback.eligible
+        ? 'ללא ציון (< 10 קטעים)'
+        : `ציון ${snapshot.wrapUp.scoreOutOf10}/10`;
+
     return (
       <div className="overlay-backdrop">
         <div
@@ -359,7 +366,7 @@ export function OverlayApp(): React.JSX.Element {
             onPointerUp={onDragPointerUp}
           >
             <div>
-              <strong>סיכום שיחה · ציון {snapshot.wrapUp.scoreOutOf10}/10</strong>
+              <strong>סיכום שיחה · {scoreLabel}</strong>
             </div>
             <button
               type="button"
@@ -386,10 +393,85 @@ export function OverlayApp(): React.JSX.Element {
               <strong>משימות להמשך:</strong>
               {snapshot.wrapUp.actionItems.map((item) => (
                 <div key={item.id} className="muted-text">
-                  • {item.titleHe} ({item.owner})
+                  • {item.titleHe} ({item.owner}
+                  {item.priority ? ` · עדיפות: ${item.priority}` : ''})
                 </div>
               ))}
             </section>
+            {feedback ? (
+              <section className="surface-box" data-testid="wrapup-feedback-box">
+                <strong>משוב שיחה (5 קטגוריות):</strong>
+                {!feedback.eligible ? (
+                  <div className="muted-text" style={{ fontSize: 12 }}>
+                    {feedback.ineligibleReasonHe}
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+                      {feedback.categories.map((cat) => (
+                        <div key={cat.key} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{cat.labelHe}</span>
+                          <strong className="ltr-num">{cat.score}/10</strong>
+                        </div>
+                      ))}
+                    </div>
+                    {feedback.coachingMoment ? (
+                      <div style={{ marginBlockStart: 6, fontSize: 12 }}>
+                        <div className="muted-text">ציטוט: &quot;{feedback.coachingMoment.quoteHe}&quot;</div>
+                        <div>חלופה: {feedback.coachingMoment.betterAlternativeHe}</div>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ marginBlockStart: 6 }}
+                          onClick={() => {
+                            const cue = feedback.coachingMoment!.suggestedCue;
+                            void bridge.sendCommand({
+                              kind: 'cue:add',
+                              tag: cue.tag,
+                              when: cue.when,
+                              thenSay: cue.thenSay
+                            });
+                          }}
+                        >
+                          הפוך משוב ל-Cue
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </section>
+            ) : null}
+            {postCall?.followUpDrafts ? (
+              <section className="surface-box" data-testid="wrapup-drafts-box">
+                <strong>טיוטות המשך (מייל / WhatsApp):</strong>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBlockStart: 6 }}>
+                  {postCall.followUpDrafts.email.map((draft) => (
+                    <button
+                      key={`em_${draft.tone}`}
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(`${draft.subjectHe}\n\n${draft.bodyHe}`);
+                      }}
+                    >
+                      העתק מייל ({draft.toneLabelHe})
+                    </button>
+                  ))}
+                  {postCall.followUpDrafts.whatsapp.map((draft) => (
+                    <button
+                      key={`wa_${draft.tone}`}
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(draft.bodyHe);
+                      }}
+                    >
+                      העתק WhatsApp ({draft.toneLabelHe})
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
             <section className="surface-box">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>{snapshot.wrapUp.matchedCrmAccount}</span>

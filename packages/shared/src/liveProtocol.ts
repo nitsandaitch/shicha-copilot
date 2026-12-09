@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
+  PlaybookUpdateSchema,
   SpeakerChannelSchema,
   SuggestionOutputSchema,
   SuggestionTypeSchema,
   TranscriptEventSchema,
   type SpeakerChannel
 } from './schemas.js';
+import { PostCallWrapUpResultSchema } from './postCall.js';
 
 // ============================================================================
 // פרוטוקול WebSocket בין אפליקציית הדסקטופ ל-Gateway (שלב 3)
@@ -168,6 +170,15 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     isAskAi: z.boolean().default(false),
     requestId: z.string().optional(),
     timings: SuggestionTimingsSchema
+  }),
+  z.object({
+    type: z.literal('playbook.update'),
+    updates: z.array(PlaybookUpdateSchema),
+    coveragePct: z.number().min(0).max(100)
+  }),
+  z.object({
+    type: z.literal('call.wrapup'),
+    wrapUp: PostCallWrapUpResultSchema
   }),
   z.object({
     type: z.literal('stt.failover'),

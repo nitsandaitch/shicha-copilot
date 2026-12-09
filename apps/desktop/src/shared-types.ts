@@ -1,6 +1,7 @@
 import type {
   IpcCommand,
   OverlayState,
+  PostCallWrapUpResult,
   SuggestionOutput,
   SupportedLocale
 } from '@shicha/shared';
@@ -91,10 +92,12 @@ export interface WrapUpSnapshot {
     readonly titleHe: string;
     readonly owner: string;
     readonly done: boolean;
+    readonly priority?: 'high' | 'medium' | 'low';
   }[];
   readonly matchedCrmAccount: string;
   readonly crmSynced: boolean;
   readonly scoreOutOf10: number;
+  readonly postCall?: PostCallWrapUpResult;
 }
 
 export interface OverlaySnapshot {
