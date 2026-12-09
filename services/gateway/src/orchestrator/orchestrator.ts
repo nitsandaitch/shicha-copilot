@@ -38,6 +38,7 @@ export interface SuggestionOrchestratorOptions {
   readonly cues?: readonly SessionCueInput[];
   readonly playbook?: readonly SessionPlaybookField[];
   readonly knowledgeDocs?: readonly RetrievedDocInput[];
+  readonly knowledgeRetriever?: (query: string, topK: number) => Promise<RetrievedDocInput[]>;
   readonly forbiddenTerms?: readonly string[];
   readonly orgContextHe?: string;
   readonly minIntervalMs?: number;
@@ -47,7 +48,7 @@ export interface SuggestionOrchestratorOptions {
 
 /**
  * מתזמר מנוע ההצעות בזמן אמת (סעיף 6.4 ב-PRD):
- * [STT tokens] → Turn Detector → Trigger Engine → Context Builder → Claude (stream) → Guardrails → Card Ranker → Overlay
+ * [STT tokens] → Turn Detector → Trigger Engine → Context Builder (Hybrid RAG) → Claude (stream) → Guardrails → Card Ranker → Overlay
  * - ביטול מיידי (AbortController) של קריאת Live קודמת כשמגיע טריגר חדש (אין תור)
  * - Instant Cue עוקף LLM ומציג Then say ישירות (< 50ms)
  * - Ask AI עוקף מגבלות קצב (AC-16) ומשתמש ב-modelTier: 'deep'
@@ -58,6 +59,7 @@ export class SuggestionOrchestrator {
   private readonly callbacks: OrchestratorCallbacks;
   private readonly turnDetector = new TurnDetector();
   private readonly ranker: CardRanker;
+  private readonly knowledgeRetriever?: (query: string, topK: number) => Promise<RetrievedDocInput[]>;
   private readonly forbiddenTerms: readonly string[];
   private readonly orgContextHe?: string;
   private readonly now: () => number;
@@ -75,6 +77,7 @@ export class SuggestionOrchestrator {
     this.cues = options.cues ?? [];
     this.playbook = options.playbook ?? [];
     this.knowledgeDocs = options.knowledgeDocs ?? [];
+    this.knowledgeRetriever = options.knowledgeRetriever;
     this.forbiddenTerms = options.forbiddenTerms ?? [];
     this.orgContextHe = options.orgContextHe;
     this.ranker = new CardRanker({
@@ -164,8 +167,11 @@ export class SuggestionOrchestrator {
     const triggerTsMs = this.now();
     const traceId = `ask_${crypto.randomBytes(5).toString('hex')}`;
     const talkStats = this.turnDetector.getTalkRatioStats(triggerTsMs);
+    const ragDocs = this.knowledgeRetriever
+      ? await this.knowledgeRetriever(input.question, 5)
+      : [];
 
-    const llmReq = buildSuggestionContext({
+    const baseReq = buildSuggestionContext({
       traceId,
       triggerKind: 'ask_ai_answer',
       modelTier: 'deep',
@@ -179,6 +185,10 @@ export class SuggestionOrchestrator {
       orgContextHe: this.orgContextHe,
       forbiddenTerms: this.forbiddenTerms
     });
+    const llmReq =
+      ragDocs.length > 0
+        ? { ...baseReq, retrievedDocs: mergeRetrievedDocs(ragDocs, baseReq.retrievedDocs) }
+        : baseReq;
 
     let firstTokenTsMs: number | null = null;
     const rawCard = this.llm.streamSuggestion
@@ -296,11 +306,24 @@ export class SuggestionOrchestrator {
     this.activeLiveAbort = abortController;
 
     const traceId = `sug_${crypto.randomBytes(5).toString('hex')}`;
-    const llmReq = buildSuggestionContext({
+    const recentTranscript = this.turnDetector.getRecentTranscript(triggerTsMs);
+    const lastCustomerText = [...recentTranscript]
+      .reverse()
+      .find((t) => t.channel === 'customer')?.text;
+    const ragDocs =
+      this.knowledgeRetriever && lastCustomerText
+        ? await this.knowledgeRetriever(lastCustomerText, 5)
+        : [];
+
+    if (abortController.signal.aborted) {
+      return null;
+    }
+
+    const baseReq = buildSuggestionContext({
       traceId,
       triggerKind: decision.kind,
       modelTier: 'live',
-      recentTranscript: this.turnDetector.getRecentTranscript(triggerTsMs),
+      recentTranscript,
       rollingSummaryHe: this.turnDetector.getRollingSummaryHe(),
       playbookState: this.playbook,
       activeCues: this.cues,
@@ -309,6 +332,10 @@ export class SuggestionOrchestrator {
       orgContextHe: this.orgContextHe,
       forbiddenTerms: this.forbiddenTerms
     });
+    const llmReq =
+      ragDocs.length > 0
+        ? { ...baseReq, retrievedDocs: mergeRetrievedDocs(ragDocs, baseReq.retrievedDocs) }
+        : baseReq;
 
     let firstTokenTsMs: number | null = null;
     try {
@@ -384,4 +411,23 @@ export class SuggestionOrchestrator {
       }
     }
   }
+}
+
+function mergeRetrievedDocs(
+  primary: readonly RetrievedDocInput[],
+  secondary: readonly RetrievedDocInput[]
+): RetrievedDocInput[] {
+  const seen = new Set<string>();
+  const out: RetrievedDocInput[] = [];
+  for (const d of [...primary, ...secondary]) {
+    const key = `${d.docId}:${d.page ?? 0}:${d.snippet.slice(0, 32)}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(d);
+    }
+    if (out.length >= 5) {
+      break;
+    }
+  }
+  return out;
 }

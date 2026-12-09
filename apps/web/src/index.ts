@@ -20,3 +20,6 @@ export function getDashboardShellMeta(
     dir: getDirection(locale)
   };
 }
+
+export * from './api/knowledgeApi.js';
+export * from './components/RagPlayground.js';

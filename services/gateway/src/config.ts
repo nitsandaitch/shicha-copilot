@@ -24,6 +24,14 @@ const GatewayEnvSchema = z.object({
   LLM_DEEP_MODEL: z.string().min(1).default('claude-sonnet-4-5'),
   MOCK_LLM_TTFT_MS: z.coerce.number().int().min(0).max(5000).default(45),
   LLM_FORBIDDEN_TERMS: z.string().default('התחייבות משפטית,הנחה של 50%,בחינם לתמיד'),
+  KNOWLEDGE_STORE: z.enum(['memory', 'postgres']).default('memory'),
+  DATABASE_URL: z
+    .string()
+    .default('postgresql://shicha_app:shicha_app_local_dev@localhost:5432/shicha'),
+  EMBEDDING_PROVIDER: z.enum(['mock', 'http']).default('mock'),
+  EMBEDDING_API_KEY: z.string().default(''),
+  EMBEDDING_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
+  EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
   GATEWAY_MAX_SESSIONS_PER_USER: z.coerce.number().int().min(1).max(10).default(2)
 });
 

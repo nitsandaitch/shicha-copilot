@@ -16,6 +16,7 @@ import {
 import type { AuthClaims } from './auth.js';
 import { StreamingMockLLMProvider } from './llm/mockLlmProvider.js';
 import { SuggestionOrchestrator } from './orchestrator/orchestrator.js';
+import type { KnowledgeBaseService } from './rag/knowledgeService.js';
 import { FailoverSTTProvider, type FailoverEvent } from './stt/failoverProvider.js';
 
 export interface LiveSessionOptions {
@@ -24,6 +25,7 @@ export interface LiveSessionOptions {
   readonly primaryStt: STTProvider;
   readonly fallbackStt: STTProvider | null;
   readonly llmProvider?: LLMProvider;
+  readonly knowledgeService?: KnowledgeBaseService;
   readonly defaultKeyterms: readonly string[];
   readonly forbiddenTerms?: readonly string[];
   readonly onClosed?: (stats: { readonly sessionId: string | null; readonly samples: number }) => void;
@@ -31,10 +33,10 @@ export interface LiveSessionOptions {
 }
 
 /**
- * מנהל סשן WebSocket חי אחד של נציג (שלב 3 + שלב 4):
+ * מנהל סשן WebSocket חי אחד של נציג (שלב 3 + שלב 4 + שלב 5):
  * - פותח שני זרמי STT מקבילים (ערוץ 'rep' = מיקרופון / "אני", ערוץ 'customer' = מערכת / "לקוח")
  * - מריץ Failover אוטומטי מ-Soniox ל-Deepgram (או Mock) בלי לאבד מילים
- * - מפעיל את SuggestionOrchestrator על התמלול החי ומזרים `suggestion.delta` ו-`suggestion` (Claude/Mock)
+ * - מפעיל את SuggestionOrchestrator עם שליפת RAG היברידית מבודדת-דייר (`claims.tid`)
  * - מטפל בבקשות `ai.ask` (עקיפת rate-limit לפי AC-16) וב-`session.context` (Cues/Playbook/Docs)
  * - מסנן PII עברי (ת"ז, אשראי, טלפון, IBAN) לפני שידור ולפני שליחה ל-LLM
  * - לעולם אינו כותב אודיו לדיסק (AC-27)
@@ -67,9 +69,16 @@ export class LiveGatewaySession {
     this.onClosed = options.onClosed;
     this.now = options.now ?? Date.now;
 
+    const knowledgeService = options.knowledgeService;
     this.orchestrator = new SuggestionOrchestrator({
       llmProvider: this.llmProvider,
       forbiddenTerms: options.forbiddenTerms,
+      ...(knowledgeService
+        ? {
+            knowledgeRetriever: (query: string, topK: number) =>
+              knowledgeService.retrieveForOrchestrator(this.claims.tid, query, topK)
+          }
+        : {}),
       now: this.now,
       callbacks: {
         onSuggestionDelta: (delta) => {

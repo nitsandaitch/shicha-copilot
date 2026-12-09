@@ -41,3 +41,10 @@
 |---|---|---|---|
 | **D-014** | סדר שדות בסכמת Claude + חילוץ `text_he` ב-Streaming | בסכמת `output_config.format` של Claude הוגדרו `type`, `title_he`, `text_he` כשדות הראשונים ב-`required`, ומחלץ סטרימינג (`extractPartialSuggestionFromJsonStream`) משדר `suggestion.delta` ברגע שמתקבלים תווים ב-`text_he`, תוך ביטול מיידי (`AbortController`) של קריאה ישנה כשמגיע טריגר חדש. | ממזער TTFT להצגת הצעה חיה (סעיף 7.1 ו-AC-13) ומונע תור הצעות מיושנות (סעיף 6.4.6). |
 | **D-015** | Guardrails דטרמיניסטיים למניעת המצאת מחיר/תנאי (AC-15) | שכבת `applySuggestionGuardrails` מאמתת בצד שרת שכל `doc_id` ב-`sources` אכן נשלף ב-`retrievedDocs`, ושכל טענת מחיר/הנחה/אחוזים/SLA מופיעה במפורש במסמך מקור מאומת — אחרת הכרטיס משוכתב מיידית ל-`"לא מופיע בחומר — אמת לפני התחייבות"` עם `ungrounded_warning: true`. | מבטיח 0 המצאות מחיר/תנאי (AC-15) גם אם המודל טועה או נתקל במלכודת. |
+
+## שלב 5 — ידע ו-RAG
+
+| מזהה | נושא | החלטה | נימוק והתאמה ל-PRD |
+|---|---|---|---|
+| **D-016** | בידוד דיירים קשיח באמצעות PostgreSQL `FORCE ROW LEVEL SECURITY` + תפקיד `NOBYPASSRLS` | כל שאילתה ב-`PostgresKnowledgeStore` רצה בתוך טרנזקציה שמגדירה `SELECT set_config('app.current_tenant_id', $1, true)` לפי `claims.tid` מה-JWT בלבד, מול תפקיד `shicha_app` (`NOBYPASSRLS`) ומדיניות `FORCE ROW LEVEL SECURITY` עם `NULLIF` (default-deny אם לא הוגדר דייר). `InMemoryRlsKnowledgeStore` מממש אותו חוזה לפיתוח ובדיקות ללא Docker. | מונע דליפת מידע בין ארגונים גם במקרה של באג ב-`WHERE`, ועומד בדרישות הפרדת הדיירים בסעיפים 10–11 ובדיקת בידוד דיירים של שלב 5. |
+| **D-017** | חיפוש היברידי עברי (pgvector HNSW + FTS/pg_trgm + Okapi BM25 ב-RRF) ו-`pdfjs-dist` ללא native `canvas` | איחוד תוצאות וקטוריות (`384` ממדים) ולקסיקליות (טוקניזציה עברית עם קילוף תחיליות `ו/ה/ב/ל/מ/כ/ש` ו-char 3-grams) באמצעות Reciprocal Rank Fusion + סף רלוונטיות למניעת false-positive במלכודות AC-15. חילוץ PDF נעשה עם `pdfjs-dist` טהור-JS (עם `canvas: false` ב-`pnpm-workspace.yaml`) וייבוא URL מוגן בחסימת SSRF. | דיוק גבוה בעברית משולבת אנגלית (code-switching), אפס תלויות C++ שבירות ב-PDF, ושמירת מספרי עמודים לציטוט מקור מדויק בכרטיס. |

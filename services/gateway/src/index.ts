@@ -24,6 +24,12 @@ export * from './orchestrator/contextBuilder.js';
 export * from './orchestrator/guardrails.js';
 export * from './orchestrator/cardRanker.js';
 export * from './orchestrator/orchestrator.js';
+export * from './rag/extractors.js';
+export * from './rag/hebrewChunker.js';
+export * from './rag/embeddings.js';
+export * from './rag/knowledgeStore.js';
+export * from './rag/knowledgeService.js';
+export * from './rag/factory.js';
 export * from './eval/sttEval.js';
 export * from './eval/suggestionEval.js';
 

@@ -123,6 +123,26 @@ pnpm --filter @shicha/gateway eval:suggestions
 
 להפעלה מול ספקי אמת, הגדירו ב-`.env` בצד השרת בלבד `STT_PROVIDER=soniox`, `SONIOX_API_KEY=...`, גיבוי `STT_FALLBACK_PROVIDER=deepgram`, `DEEPGRAM_API_KEY=...`, וכן `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...`, `LLM_LIVE_MODEL=claude-haiku-4-5`, `LLM_DEEP_MODEL=claude-sonnet-4-5`.
 
+## מאגר ידע ו-RAG היברידי עם בידוד דיירים (שלב 5)
+
+```powershell
+# Windows (PowerShell) — הפעלת Postgres + pgvector + RLS (אופציונלי; ברירת מחדל memory-rls-hybrid)
+docker compose up -d
+$env:KNOWLEDGE_STORE="postgres"
+$env:DATABASE_URL="postgresql://shicha_app:shicha_app_local_dev@localhost:5432/shicha"
+pnpm --filter @shicha/gateway start
+```
+
+```bash
+# macOS 13+ (zsh)
+docker compose up -d
+KNOWLEDGE_STORE=postgres \
+DATABASE_URL=postgresql://shicha_app:shicha_app_local_dev@localhost:5432/shicha \
+pnpm --filter @shicha/gateway start
+```
+
+נתיבי REST מאומתי-JWT (`Authorization: Bearer <jwt>`, דייר נגזר אך ורק מהטוקן): `GET /api/knowledge/docs`, `POST /api/knowledge/upload` (PDF/TXT/MD), `POST /api/knowledge/url`, `DELETE /api/knowledge/docs/:docId`, ו-`POST /api/knowledge/playground` ("בדיקת שאלה").
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.
