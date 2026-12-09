@@ -10,6 +10,7 @@ copyright: Copyright © 2026 Shicha
 asar: true
 asarUnpack:
   - "**/*.node"
+npmRebuild: false
 
 directories:
   output: release
@@ -20,6 +21,7 @@ files:
   - package.json
   - "!src/**"
   - "!**/*.map"
+  - "!node_modules/**"
 
 extraResources:
   - from: ../../packages/native-audio/native

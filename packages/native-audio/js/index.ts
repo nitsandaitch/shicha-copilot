@@ -119,7 +119,11 @@ export function loadNativeBinding(): RawNapiBinding | null {
   }
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   const candidatePaths = [
+    ...(typeof resourcesPath === 'string'
+      ? [path.join(resourcesPath, 'native-audio', 'shicha_native_audio.node')]
+      : []),
     path.resolve(__dirname, '../native/shicha_native_audio.node'),
     path.resolve(__dirname, '../../native/shicha_native_audio.node')
   ];

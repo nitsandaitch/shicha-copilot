@@ -15,6 +15,20 @@ on:
           - stable
           - beta
           - internal
+      platform:
+        description: "פלטפורמה לבנייה (all / macos / windows)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - macos
+          - windows
+      publish_preview_release:
+        description: "פרסום קישור הורדה ישיר ב-GitHub Releases (preview)"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -26,6 +40,7 @@ jobs:
   # ============================================================================
   release-windows:
     name: Build & Sign Windows (NSIS + MSI)
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,9 +64,11 @@ jobs:
           pnpm --filter @shicha/shared build
           pnpm --filter @shicha/native-audio build
           pnpm --filter @shicha/desktop build
+          node apps/desktop/build/prepare-pack.mjs
 
       - name: Package & Sign NSIS + MSI (electron-builder)
         working-directory: apps/desktop
+        shell: pwsh
         env:
           # Azure Trusted Signing / HSM / CSC certificate injected via CI secrets only
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
@@ -60,7 +77,11 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           UPDATE_CHANNEL: ${{ inputs.channel || 'stable' }}
-        run: npx electron-builder --win nsis msi --x64 --config electron-builder.yml --publish never
+        run: |
+          if (-not $env:WIN_CSC_LINK) {
+            $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
+          }
+          npx --yes electron-builder@25.1.8 --win nsis msi --x64 --config electron-builder.yml --publish never
 
       - name: Generate SHA256SUMS and verify Authenticode signatures (when signed)
         working-directory: apps/desktop
@@ -88,6 +109,7 @@ jobs:
   # ============================================================================
   release-macos:
     name: Build, Sign & Notarize macOS (Universal DMG + PKG)
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -108,11 +130,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile=false
 
-      - name: Build native audio & desktop bundles
+      - name: Build Universal Rust native audio (arm64 + x64) & desktop bundles
         run: |
           pnpm --filter @shicha/shared build
-          pnpm --filter @shicha/native-audio build
+          cargo build --release --manifest-path packages/native-audio/Cargo.toml --target aarch64-apple-darwin
+          cargo build --release --manifest-path packages/native-audio/Cargo.toml --target x86_64-apple-darwin
+          mkdir -p packages/native-audio/native
+          lipo -create \
+            packages/native-audio/target/aarch64-apple-darwin/release/libshicha_native_audio.dylib \
+            packages/native-audio/target/x86_64-apple-darwin/release/libshicha_native_audio.dylib \
+            -output packages/native-audio/native/shicha_native_audio.node
+          pnpm --filter @shicha/native-audio build:ts
           pnpm --filter @shicha/desktop build
+          node apps/desktop/build/prepare-pack.mjs
 
       - name: Package, Sign & Notarize macOS Universal (DMG + PKG + ZIP)
         working-directory: apps/desktop
@@ -126,7 +156,19 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           UPDATE_CHANNEL: ${{ inputs.channel || 'stable' }}
-        run: npx electron-builder --mac dmg pkg zip --universal --config electron-builder.yml --publish never
+        run: |
+          if [ -z "$CSC_LINK" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            npx --yes electron-builder@25.1.8 --mac dmg pkg zip --universal \
+              --config electron-builder.yml \
+              -c.mac.identity=null \
+              -c.dmg.sign=false \
+              --publish never
+          else
+            npx --yes electron-builder@25.1.8 --mac dmg pkg zip --universal \
+              --config electron-builder.yml \
+              --publish never
+          fi
 
       - name: Generate SHA256SUMS and verify Apple signatures (when signed)
         working-directory: apps/desktop
@@ -147,3 +189,19 @@ jobs:
             apps/desktop/release/*.zip
             apps/desktop/release/latest-mac.yml
             apps/desktop/release/SHA256SUMS.txt
+
+      - name: Publish direct download GitHub Pre-Release (when requested)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_preview_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v0.1.0-preview"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --prerelease --title "Shicha Desktop Preview (v0.1.0-preview)" \
+              --notes "גרסת תצוגה מקדימה לבדיקה על macOS (Universal arm64 + Intel). הערה: גרסה זו אינה חתומה ב-Apple Developer ID עדיין — בפתיחה ראשונה לחץ קליק ימני → Open (או xattr -cr /Applications/Shicha.app)."
+          gh release upload "$TAG" \
+            apps/desktop/release/*.dmg \
+            apps/desktop/release/*.pkg \
+            apps/desktop/release/*.zip \
+            apps/desktop/release/SHA256SUMS.txt \
+            --clobber

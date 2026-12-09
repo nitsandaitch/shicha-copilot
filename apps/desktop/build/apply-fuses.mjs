@@ -10,6 +10,7 @@ import { flipFuses, FuseV1Options, FuseVersion } from '@electron/fuses';
  */
 export const ELECTRON_FUSES_POLICY = Object.freeze({
   version: FuseVersion.V1,
+  resetAdHocDarwinSignature: true,
   [FuseV1Options.RunAsNode]: false,
   [FuseV1Options.EnableCookieEncryption]: true,
   [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
