@@ -48,3 +48,6 @@ jobs:
 
       - name: Run Rust native-audio check & tests
         run: cargo test --manifest-path packages/native-audio/Cargo.toml
+
+      - name: Security dependency audit (fail on critical vulnerabilities)
+        run: pnpm audit --audit-level=critical

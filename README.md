@@ -168,6 +168,12 @@ pnpm --filter @shicha/web start
 - צינור חתימה ב-CI ללא סודות בקוד: `.github/workflows/release.yml`.
 - מדריך פריסה שקטה, Allow-list (TCP 443 בלבד) ופרוקסי לצוותי IT: `docs/IT-DEPLOYMENT.md`.
 
+## הקשחה, סקירת אבטחה ודו״חות סיכום (שלב 9)
+
+- **Electron Fuses:** `apps/desktop/build/apply-fuses.mjs` (`RunAsNode=false`, `NODE_OPTIONS=false`, `ASAR Integrity=true`, מופעל אוטומטית ב-`afterPack`).
+- **סריקת תלויות:** `pnpm audit --audit-level=critical` פעיל ב-CI (צומצם מ-94 פגיעויות ל-1 בלבד, 0 Critical).
+- **דו״חות מסכמים:** `docs/SECURITY-REVIEW.md` (סקירת סעיף 11 ובדיקות חדירות פנימיות), `docs/COMPATIBILITY-MATRIX.md` (תאימות ושיתוף מסך לפי סעיף 9.4), ו-`docs/AC-COVERAGE-REPORT.md` (כיסוי מלא `AC-1`…`AC-30`).
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.

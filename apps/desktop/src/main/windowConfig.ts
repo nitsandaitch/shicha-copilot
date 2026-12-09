@@ -6,6 +6,7 @@ export interface HardenedWindowPreferences {
   readonly nodeIntegration: false;
   readonly sandbox: true;
   readonly webSecurity: true;
+  readonly allowRunningInsecureContent: false;
   readonly spellcheck: false;
 }
 
@@ -65,6 +66,7 @@ export function getHardenedWebPreferences(preloadPath?: string): HardenedWindowP
     nodeIntegration: false,
     sandbox: true,
     webSecurity: true,
+    allowRunningInsecureContent: false,
     spellcheck: false
   };
 }

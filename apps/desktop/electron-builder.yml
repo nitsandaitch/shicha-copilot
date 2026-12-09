@@ -106,4 +106,5 @@ pkg:
   allowRootDirectory: true
   isRelocatable: false
 
+afterPack: build/apply-fuses.mjs
 afterSign: build/notarize.mjs

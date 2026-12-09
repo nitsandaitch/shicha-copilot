@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:rust": "cargo test --manifest-path packages/native-audio/Cargo.toml",
     "check:all": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:rust",
+    "audit:security": "pnpm audit --prod",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down"
   },
@@ -24,7 +25,7 @@
     "eslint": "^9.16.0",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.17.0",
-    "vitest": "^2.1.8",
+    "vitest": "^4.1.12",
     "zod": "^3.24.1"
   }
 }

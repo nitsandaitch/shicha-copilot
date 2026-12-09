@@ -69,4 +69,12 @@
 | **D-021** | הפרדה קשיחה בין NSIS (Auto-update) ל-WiX MSI (`AUTOUPDATE=0`) + ADMX & `.mobileconfig` | קובץ `apps/desktop/electron-builder.yml` בונה Windows NSIS + WiX MSI (`msi-policy.wxi` כותב `InstallSource=msi` ו-`AutoUpdate=0` ל-`HKLM\SOFTWARE\Policies\Shicha\Copilot`) ו-macOS Universal DMG + PKG + ZIP תחת Hardened Runtime (`entitlements.mac.plist`). שכבת `mergeEnterprisePolicy` נועלת `autoUpdate=false` אוטומטית ב-MSI (V-05) ומעניקה עדיפות מוחלטת למדיניות IT מקומית על פני קונפיגורציה מרוחקת חתומה והעדפת משתמש. | עמידה מלאה ב-AC-24, AC-25 וסעיפים 9.6–9.9 ללא כפילות התקנות במוקדים. |
 | **D-022** | עדכון אוטומטי מאובטח (HTTPS + SHA-256 + אימות חתימת קוד + פריסה הדרגתית + Kill-switch) | `AutoUpdateController` תומך בערוצי `stable`/`beta`/`internal`, דליי פריסה דטרמיניסטיים (5%→25%→100%) ו-Kill-switch (`minRequiredVersion`), ודוחה כל חבילה שאינה ב-HTTPS או שבה נכשל אימות SHA-256 / חתימת קוד (Authenticode/Developer ID). חתימות ו-Notarization ב-CI (`.github/workflows/release.yml`) צורכות סודות מ-GitHub Secrets בלבד. | עמידה ב-AC-25, AC-26 וכלל 6 (אפס סודות בריפוזיטורי). |
 
+## שלב 9 — הקשחה ובדיקות סיכום
+
+| מזהה | נושא | החלטה | נימוק והתאמה ל-PRD |
+|---|---|---|---|
+| **D-023** | אכיפת Electron Fuses ב-`afterPack` לפני חתימת הקוד | נוסף `apps/desktop/build/apply-fuses.mjs` המשתמש ב-`@electron/fuses` להשבתת `RunAsNode`, `NODE_OPTIONS`, `CLI Inspect`, ו-`GrantFileProtocolExtraPrivileges`, והפעלת `EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar` ו-`EnableCookieEncryption` לפני `afterSign`. | עמידה מלאה בדרישות ההקשחה של סעיף 11.1 (מניעת הזרקת קוד לבינארי חתום). |
+| **D-024** | הקשחת תלויות (`94 → 1` ב-`pnpm audit`) ומיטיגציית Zod v3 | שודרגו `electron` (`42.11.16+`), `vite` (`6.4.4+`), `vitest` (`4.1.12+`) והוגדרו `overrides` ב-`pnpm-workspace.yaml` (`postcss`, `tar`, `esbuild`, `glob`) + שער `pnpm audit --audit-level=critical` ב-CI. הממצא היחיד שנותר (`zod < 4.6.6` High) מוגן בגבולות `bodyLimit`/`maxPayload`/`.max(...)` ונדחה לשדרוג Major מתוכנן ב-v1.1. | צמצום 99% מהפגיעויות (0 Critical) ללא שבירת חוזי Zod v3 בסוף MVP, בשקיפות מלאה ב-`docs/SECURITY-REVIEW.md`. |
+
+
 
