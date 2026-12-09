@@ -161,6 +161,13 @@ pnpm --filter @shicha/web start
 - **8 מסכי דשבורד RTL (`apps/web`):** שיחות (חיפוש, פירוט, סנכרון CRM, ייצוא DSAR ומחיקה מיידית), מאגר ידע (`RagPlayground`), שליפים (`Cues`), פלייבוקים, אנליטיקה, צוות ו-RBAC, אינטגרציות ו-Webhooks, ופרטיות + Audit Log.
 - **נתיבי API ארגוניים (`services/gateway`):** `GET /api/v1/conversations`, `GET /api/v1/conversations/:callId`, `DELETE /api/calls/:callId` (AC-28), `POST /api/calls/:callId/export` (DSAR), `POST /api/calls/:callId/sync` (HubSpot `2026-09` / Monday `2026-10` / Webhook / Mock — AC-21), `/api/cues`, `/api/users` (RBAC), `/api/privacy`, `/api/audit-logs` (AC-29), `/api/analytics/summary`, `/api/webhooks`, ו-`GET /api/calendar/upcoming` (Google Calendar v3 / Mock).
 
+## אריזה, חתימה ופריסה ארגונית (שלב 8)
+
+- תצורת `electron-builder`: `apps/desktop/electron-builder.yml` (Windows NSIS + WiX MSI עם `AUTOUPDATE=0` ו-`msi-policy.wxi`, macOS Universal DMG + PKG + ZIP עם Hardened Runtime ו-`notarize.mjs`).
+- תבניות מדיניות IT: `apps/desktop/build/policies/shicha.admx` / `.adml` (Windows GPO/Intune) ו-`co.shicha.copilot.mobileconfig` (macOS MDM), עם אכיפת עדיפות `Local IT > Signed Remote Org > User > Default`.
+- צינור חתימה ב-CI ללא סודות בקוד: `.github/workflows/release.yml`.
+- מדריך פריסה שקטה, Allow-list (TCP 443 בלבד) ופרוקסי לצוותי IT: `docs/IT-DEPLOYMENT.md`.
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.

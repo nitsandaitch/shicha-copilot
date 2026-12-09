@@ -11,6 +11,11 @@
     "build": "pnpm build:main && pnpm build:preload && pnpm build:renderer",
     "dev:renderer": "vite",
     "start": "pnpm build && electron ./dist/main/main.js",
+    "pack:win:nsis": "pnpm build && npx electron-builder --win nsis --x64 --config electron-builder.yml --publish never",
+    "pack:win:msi": "pnpm build && npx electron-builder --win msi --x64 --config electron-builder.yml --publish never",
+    "pack:mac:dmg": "pnpm build && npx electron-builder --mac dmg zip --universal --config electron-builder.yml --publish never",
+    "pack:mac:pkg": "pnpm build && npx electron-builder --mac pkg --universal --config electron-builder.yml --publish never",
+    "verify:release": "node ./build/verify-signatures.mjs ./release",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.preload.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },
   "dependencies": {

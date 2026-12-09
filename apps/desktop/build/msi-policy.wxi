@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiX Include Fragment להתקנת MSI ארגונית ב-Windows (סעיף 9.9, V-05, AC-24):
+  שימוש לדוגמה ב-Intune / GPO / SCCM:
+  msiexec /i Shicha-1.0.0-x64.msi /qn /norestart ORG_ID=acme ENROLLMENT_TOKEN=xxxxx AUTOUPDATE=0 DEFAULT_LANG=he FORCE_CONSENT_BANNER=1
+-->
+<Include xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Property Id="ORG_ID" Secure="yes" />
+  <Property Id="ENROLLMENT_TOKEN" Secure="yes" />
+  <Property Id="AUTOUPDATE" Value="0" Secure="yes" />
+  <Property Id="DEFAULT_LANG" Value="he" Secure="yes" />
+  <Property Id="FORCE_CONSENT_BANNER" Value="1" Secure="yes" />
+  <Property Id="DATA_REGION" Value="il" Secure="yes" />
+
+  <DirectoryRef Id="TARGETDIR">
+    <Component Id="ShichaEnterprisePolicyRegistry" Guid="{7F4D12C0-98B3-4F22-B0C4-12D8A01F44A2}">
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Policies\Shicha\Copilot">
+        <RegistryValue Type="string" Name="InstallSource" Value="msi" KeyPath="yes" />
+        <RegistryValue Type="integer" Name="AutoUpdate" Value="[AUTOUPDATE]" />
+        <RegistryValue Type="string" Name="DefaultLanguage" Value="[DEFAULT_LANG]" />
+        <RegistryValue Type="integer" Name="ForceConsentBanner" Value="[FORCE_CONSENT_BANNER]" />
+        <RegistryValue Type="string" Name="DataRegion" Value="[DATA_REGION]" />
+        <RegistryValue Type="string" Name="OrgId" Value="[ORG_ID]" />
+        <RegistryValue Type="string" Name="EnrollmentToken" Value="[ENROLLMENT_TOKEN]" />
+      </RegistryKey>
+    </Component>
+  </DirectoryRef>
+</Include>

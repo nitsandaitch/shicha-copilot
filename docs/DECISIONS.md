@@ -62,3 +62,11 @@
 | **D-019** | Next.js 15 App Router בעברית מלאה (`dir="rtl"`, `lang="he"`) עם מצב Live ומצב הדגמה מקומי | `apps/web` נבנה כיישום Next.js 15 מלא המכיל את כל 8 מסכי ה-PRD (`שיחות`, `מאגר ידע`, `שליפים`, `פלייבוקים`, `אנליטיקה`, `צוות ו-RBAC`, `אינטגרציות ו-Webhooks`, `פרטיות ו-Audit Log`) באמצעות תכונות CSS לוגיות (`marginInline`, `paddingInline`). הלקוח (`DashboardApiClient`) עובד מול JWT בלבד ללא שמירת מפתחות ספקים בדפדפן, וכולל `createDemoDashboardApi()` להרצה מקומית מיידית. | עמידה ב-AC-22 וכלל 6–7 (אפס מפתחות בצד לקוח + הפעלה מקומית מלאה ללא תלות בספקים חיצוניים). |
 | **D-020** | אכיפת RBAC, מחיקת DSAR מיידית, Audit Log בלתי-ניתן-לעריכה ו-Webhooks חתומים ב-HMAC-SHA256 | כל פעולות הניהול (`/api/users`, `PUT /api/privacy`, `/api/audit-logs`, `/api/webhooks`) נאכפות ב-`requireRoles` (`403` עבור `rep`), כל צפייה/ייצוא/מחיקה/סנכרון CRM/שינוי הרשאה נרשמים אוטומטית ל-Audit Log מבודד-דיירים, `DELETE /api/calls/:callId` מוחק מיידית תוצרי אחרי-שיחה והיסטוריית CRM, ו-`WebhookDispatcher` חותם ב-HMAC-SHA256 וחוסם כתובות פנימיות (SSRF) כברירת מחדל. | עמידה מלאה ב-AC-21, AC-28, AC-29 וסעיפים 7.2 ו-10–11. |
 
+## שלב 8 — אריזה, חתימה ופריסה ארגונית
+
+| מזהה | נושא | החלטה | נימוק והתאמה ל-PRD |
+|---|---|---|---|
+| **D-021** | הפרדה קשיחה בין NSIS (Auto-update) ל-WiX MSI (`AUTOUPDATE=0`) + ADMX & `.mobileconfig` | קובץ `apps/desktop/electron-builder.yml` בונה Windows NSIS + WiX MSI (`msi-policy.wxi` כותב `InstallSource=msi` ו-`AutoUpdate=0` ל-`HKLM\SOFTWARE\Policies\Shicha\Copilot`) ו-macOS Universal DMG + PKG + ZIP תחת Hardened Runtime (`entitlements.mac.plist`). שכבת `mergeEnterprisePolicy` נועלת `autoUpdate=false` אוטומטית ב-MSI (V-05) ומעניקה עדיפות מוחלטת למדיניות IT מקומית על פני קונפיגורציה מרוחקת חתומה והעדפת משתמש. | עמידה מלאה ב-AC-24, AC-25 וסעיפים 9.6–9.9 ללא כפילות התקנות במוקדים. |
+| **D-022** | עדכון אוטומטי מאובטח (HTTPS + SHA-256 + אימות חתימת קוד + פריסה הדרגתית + Kill-switch) | `AutoUpdateController` תומך בערוצי `stable`/`beta`/`internal`, דליי פריסה דטרמיניסטיים (5%→25%→100%) ו-Kill-switch (`minRequiredVersion`), ודוחה כל חבילה שאינה ב-HTTPS או שבה נכשל אימות SHA-256 / חתימת קוד (Authenticode/Developer ID). חתימות ו-Notarization ב-CI (`.github/workflows/release.yml`) צורכות סודות מ-GitHub Secrets בלבד. | עמידה ב-AC-25, AC-26 וכלל 6 (אפס סודות בריפוזיטורי). |
+
+

@@ -1,0 +1,149 @@
+name: Release Desktop (Windows NSIS/MSI + macOS Universal DMG/PKG)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "ערוץ עדכון (stable / beta / internal)"
+        required: true
+        default: "stable"
+        type: choice
+        options:
+          - stable
+          - beta
+          - internal
+
+permissions:
+  contents: write
+
+jobs:
+  # ============================================================================
+  # Windows x64 — NSIS + WiX MSI עם חתימת Authenticode בענן וחותמת זמן RFC 3161
+  # (כלל 6: אפס סודות בקוד — כל האישורים מוזרקים מ-GitHub Secrets בלבד)
+  # ============================================================================
+  release-windows:
+    name: Build & Sign Windows (NSIS + MSI)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile=false
+
+      - name: Build native audio & desktop bundles
+        run: |
+          pnpm --filter @shicha/shared build
+          pnpm --filter @shicha/native-audio build
+          pnpm --filter @shicha/desktop build
+
+      - name: Package & Sign NSIS + MSI (electron-builder)
+        working-directory: apps/desktop
+        env:
+          # Azure Trusted Signing / HSM / CSC certificate injected via CI secrets only
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          UPDATE_CHANNEL: ${{ inputs.channel || 'stable' }}
+        run: npx electron-builder --win nsis msi --x64 --config electron-builder.yml --publish never
+
+      - name: Generate SHA256SUMS and verify Authenticode signatures (when signed)
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          if ($env:WIN_CSC_LINK) {
+            node ./build/verify-signatures.mjs ./release
+          } else {
+            node ./build/verify-signatures.mjs ./release --checksums-only
+          }
+
+      - name: Upload Windows Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shicha-desktop-windows-x64
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.msi
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest.yml
+            apps/desktop/release/SHA256SUMS.txt
+
+  # ============================================================================
+  # macOS Universal (arm64 + x64) — DMG + PKG + ZIP + Hardened Runtime + Notarization
+  # ============================================================================
+  release-macos:
+    name: Build, Sign & Notarize macOS (Universal DMG + PKG)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile=false
+
+      - name: Build native audio & desktop bundles
+        run: |
+          pnpm --filter @shicha/shared build
+          pnpm --filter @shicha/native-audio build
+          pnpm --filter @shicha/desktop build
+
+      - name: Package, Sign & Notarize macOS Universal (DMG + PKG + ZIP)
+        working-directory: apps/desktop
+        env:
+          # Developer ID Application + Developer ID Installer certificates from CI secrets only
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          CSC_INSTALLER_LINK: ${{ secrets.MAC_INSTALLER_CSC_LINK }}
+          CSC_INSTALLER_KEY_PASSWORD: ${{ secrets.MAC_INSTALLER_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          UPDATE_CHANNEL: ${{ inputs.channel || 'stable' }}
+        run: npx electron-builder --mac dmg pkg zip --universal --config electron-builder.yml --publish never
+
+      - name: Generate SHA256SUMS and verify Apple signatures (when signed)
+        working-directory: apps/desktop
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            node ./build/verify-signatures.mjs ./release
+          else
+            node ./build/verify-signatures.mjs ./release --checksums-only
+          fi
+
+      - name: Upload macOS Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shicha-desktop-macos-universal
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.pkg
+            apps/desktop/release/*.zip
+            apps/desktop/release/latest-mac.yml
+            apps/desktop/release/SHA256SUMS.txt

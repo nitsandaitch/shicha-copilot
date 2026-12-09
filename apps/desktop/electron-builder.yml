@@ -1,0 +1,109 @@
+# ==============================================================================
+# «שיחה» (Shicha) — תצורת אריזה וחתימה (electron-builder, שלב 8)
+# תמיכה: Windows NSIS + WiX MSI (x64, AUTOUPDATE=0 ב-MSI), macOS Universal DMG + PKG + ZIP
+# חשוב: אפס סודות בקובץ זה — מפתחות חתימה ו-Notarization מוזרקים אך ורק ממשתני CI!
+# ==============================================================================
+
+appId: co.shicha.copilot
+productName: Shicha
+copyright: Copyright © 2026 Shicha
+asar: true
+asarUnpack:
+  - "**/*.node"
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+  - "!src/**"
+  - "!**/*.map"
+
+extraResources:
+  - from: ../../packages/native-audio/native
+    to: native-audio
+    filter:
+      - "*.node"
+
+# ערוץ עדכון ברירת מחדל (ניתן לדריסה דרך מדיניות IT / electron-updater)
+publish:
+  provider: generic
+  url: https://updates.shicha.co.il/desktop/stable
+  channel: latest
+
+# ==============================================================================
+# Windows (עדיפות ראשונה — סעיפים 9.7, 9.8, 9.9, AC-24, AC-25)
+# ==============================================================================
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: msi
+      arch:
+        - x64
+  signAndEditExecutable: true
+  verifyUpdateCodeSignature: true
+  rfc3161TimeStampServer: http://timestamp.digicert.com
+  artifactName: "Shicha-${version}-${arch}.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: true
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  shortcutName: "שיחה"
+  artifactName: "Shicha-Setup-${version}-${arch}.${ext}"
+
+msi:
+  oneClick: false
+  perMachine: true
+  upgradeCode: "{9A7E64D8-2E7B-4B94-9C4D-5F2B8C1B6E01}"
+  # WiX include הרושם InstallSource=MSI ו-AutoUpdate=0 ב-HKLM\SOFTWARE\Policies\Shicha\Copilot (V-05, AC-24)
+  additionalWixArgs:
+    - "-dShichaPolicyInclude=build/msi-policy.wxi"
+  artifactName: "Shicha-${version}-${arch}.${ext}"
+
+# ==============================================================================
+# macOS Universal (arm64 + x64 — סעיפים 9.2, 9.7, 9.8, AC-24, AC-25)
+# ==============================================================================
+mac:
+  category: public.app-category.business
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  minimumSystemVersion: "13.0"
+  target:
+    - target: dmg
+      arch:
+        - universal
+    - target: pkg
+      arch:
+        - universal
+    - target: zip
+      arch:
+        - universal
+  extendInfo:
+    LSUIElement: true
+    NSMicrophoneUsageDescription: "«שיחה» זקוקה לגישה למיקרופון כדי לתמלל את דברי הנציג בזמן אמת (ללא שמירת אודיו)."
+    NSAudioCaptureUsageDescription: "«שיחה» זקוקה להרשאת שמע מערכת כדי לתמלל את דברי הלקוח בשיחה בזמן אמת (ללא שמירת אודיו)."
+    NSScreenCaptureUsageDescription: "בגרסאות macOS 13–14.3 נדרשת הרשאה זו ללכידת שמע השיחה בלבד דרך ScreenCaptureKit; האפליקציה אינה שומרת צילומי מסך או וידאו."
+  artifactName: "Shicha-${version}-${arch}.${ext}"
+
+dmg:
+  sign: true
+  title: "שיחה — התקנה"
+
+pkg:
+  installLocation: /Applications
+  allowAnywhere: false
+  allowCurrentUserHome: false
+  allowRootDirectory: true
+  isRelocatable: false
+
+afterSign: build/notarize.mjs

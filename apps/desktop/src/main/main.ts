@@ -31,7 +31,9 @@ import {
   IPC_CHANNELS
 } from './ipcHandlers.js';
 import { OverlayController } from './overlayController.js';
+import { EnterprisePolicyService } from './policyLoader.js';
 import { DisplayPositionStore } from './positionStore.js';
+import { ResourceBudgetMonitor } from './resourceMonitor.js';
 import { detectOsBuildOrMajor } from './screenShareGuard.js';
 import {
   buildTrayMenuTemplate,
@@ -50,6 +52,8 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let controller: OverlayController | null = null;
 let hotkeyManager: GlobalHotkeyManager | null = null;
+let policyService: EnterprisePolicyService | null = null;
+const resourceMonitor = new ResourceBudgetMonitor();
 let tickInterval: NodeJS.Timeout | null = null;
 let isQuittingCompletely = false;
 
@@ -94,6 +98,15 @@ async function bootstrapOverlayApp(): Promise<void> {
     // סעיף 4.8: הסתרת אייקון מה-Dock כברירת מחדל (LSUIElement)
     app.dock?.hide();
   }
+
+  // טעינת מדיניות IT מקומית (Windows Registry / macOS Managed Preferences) לפני פתיחת החלון (AC-24)
+  policyService = new EnterprisePolicyService();
+  const resolvedPolicy = await policyService.loadAndResolve();
+  policyService.startPeriodicRefresh(() => undefined, 15 * 60_000);
+  if (resolvedPolicy.policy.proxy) {
+    await session.defaultSession.setProxy({ proxyRules: resolvedPolicy.policy.proxy });
+  }
+  resourceMonitor.sampleCurrentProcess();
 
   // אכיפת CSP קשיח על כל תגובות ה-Renderer (כלל 6)
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -263,6 +276,7 @@ if (!gotSingleInstanceLock) {
     if (tickInterval) {
       clearInterval(tickInterval);
     }
+    policyService?.stopPeriodicRefresh();
     hotkeyManager?.dispose();
   });
 }

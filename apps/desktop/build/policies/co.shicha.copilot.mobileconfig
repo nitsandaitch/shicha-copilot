@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadDescription</key>
+      <string>הגדרות מדיניות ארגונית עבור «שיחה» (Shicha Copilot) — גוברות על הגדרות משתמש</string>
+      <key>PayloadDisplayName</key>
+      <string>Shicha Copilot Managed Policy</string>
+      <key>PayloadIdentifier</key>
+      <string>co.shicha.copilot.policy</string>
+      <key>PayloadType</key>
+      <string>co.shicha.copilot</string>
+      <key>PayloadUUID</key>
+      <string>D18D4150-35F7-4B8F-A095-4F3748A5E312</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>OrgId</key>
+      <string>REPLACE_WITH_ORG_ID</string>
+      <key>DefaultLanguage</key>
+      <string>he</string>
+      <key>ForceConsentBanner</key>
+      <true/>
+      <key>AutoUpdate</key>
+      <true/>
+      <key>UpdateChannel</key>
+      <string>stable</string>
+      <key>DataRegion</key>
+      <string>il</string>
+      <key>AllowHideFromScreenShare</key>
+      <true/>
+      <key>DisableTranscriptStorage</key>
+      <false/>
+      <key>TelemetryLevel</key>
+      <string>basic</string>
+    </dict>
+  </array>
+  <key>PayloadDisplayName</key>
+  <string>Shicha Copilot — Enterprise Configuration Profile</string>
+  <key>PayloadIdentifier</key>
+  <string>co.shicha.copilot.profile</string>
+  <key>PayloadOrganization</key>
+  <string>Shicha Enterprise IT</string>
+  <key>PayloadScope</key>
+  <string>System</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>3F2C4C12-90B7-4321-85E4-9C4D0F93A211</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>

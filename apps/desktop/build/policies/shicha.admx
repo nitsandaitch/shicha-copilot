@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  revision="1.0" schemaVersion="1.0"
+  xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="shicha" namespace="Shicha.Policies.Copilot" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="ShichaCopilot" displayName="$(string.ShichaCopilot)" />
+  </categories>
+  <policies>
+    <policy name="ForceConsentBanner" class="Machine"
+      displayName="$(string.ForceConsentBanner)"
+      explainText="$(string.ForceConsentBanner_Help)"
+      key="SOFTWARE\Policies\Shicha\Copilot"
+      valueName="ForceConsentBanner">
+      <parentCategory ref="ShichaCopilot" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="AutoUpdate" class="Machine"
+      displayName="$(string.AutoUpdate)"
+      explainText="$(string.AutoUpdate_Help)"
+      key="SOFTWARE\Policies\Shicha\Copilot"
+      valueName="AutoUpdate">
+      <parentCategory ref="ShichaCopilot" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <policy name="DefaultLanguage" class="Machine"
+      displayName="$(string.DefaultLanguage)"
+      explainText="$(string.DefaultLanguage_Help)"
+      presentation="$(presentation.DefaultLanguage)"
+      key="SOFTWARE\Policies\Shicha\Copilot">
+      <parentCategory ref="ShichaCopilot" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <elements>
+        <enum id="DefaultLanguageEnum" valueName="DefaultLanguage">
+          <item displayName="$(string.Lang_He)"><value><string>he</string></value></item>
+          <item displayName="$(string.Lang_En)"><value><string>en</string></value></item>
+          <item displayName="$(string.Lang_Auto)"><value><string>auto</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DisableTranscriptStorage" class="Machine"
+      displayName="$(string.DisableTranscriptStorage)"
+      explainText="$(string.DisableTranscriptStorage_Help)"
+      key="SOFTWARE\Policies\Shicha\Copilot"
+      valueName="DisableTranscriptStorage">
+      <parentCategory ref="ShichaCopilot" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

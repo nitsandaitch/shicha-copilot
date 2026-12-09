@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  revision="1.0" schemaVersion="1.0"
+  xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Shicha Copilot Enterprise Policy</displayName>
+  <description>מדיניות ארגונית עבור «שיחה» (Shicha Copilot) — גוברת על הגדרות משתמש וקונפיגורציה מרוחקת.</description>
+  <resources>
+    <stringTable>
+      <string id="ShichaCopilot">שיחה (Shicha Copilot)</string>
+      <string id="ForceConsentBanner">חייב באנר הודעת הסכמה בתחילת שיחה</string>
+      <string id="ForceConsentBanner_Help">כאשר מופעל, החלון הצף מחייב הצגת תזכורת יידוע/הסכמה לפני תחילת תמלול ואינו מאפשר למשתמש לבטלה.</string>
+      <string id="AutoUpdate">עדכון אוטומטי (AutoUpdate)</string>
+      <string id="AutoUpdate_Help">השבת (0) בפריסת MSI דרך Intune/GPO/SCCM; הפעל (1) רק בהתקנת NSIS.</string>
+      <string id="DefaultLanguage">שפת ברירת מחדל (DefaultLanguage)</string>
+      <string id="DefaultLanguage_Help">קובע את שפת הממשק והתמלול (he / en / auto) ברמת הארגון.</string>
+      <string id="Lang_He">עברית (he)</string>
+      <string id="Lang_En">English (en)</string>
+      <string id="Lang_Auto">אוטומטי (auto)</string>
+      <string id="DisableTranscriptStorage">ללא שמירת תמלול (מצב אפמרלי)</string>
+      <string id="DisableTranscriptStorage_Help">כאשר מופעל, תמלול ושיחות מוצגים בזמן אמת בלבד ואינם נשמרים בשרת.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="DefaultLanguage">
+        <dropdownList refId="DefaultLanguageEnum" defaultItem="0">שפה:</dropdownList>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>
