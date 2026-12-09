@@ -10,10 +10,18 @@ import {
   type LLMProvider,
   type STTProvider
 } from '@shicha/shared';
-import { PostCallJobQueue } from '@shicha/worker';
+import {
+  PostCallJobQueue,
+  type CalendarProvider,
+  type HubSpotCRMProvider,
+  type MondayCRMProvider,
+  type WebhookDispatcher
+} from '@shicha/worker';
 import { z } from 'zod';
 import { extractBearerToken, GatewayAuth, type AuthClaims } from './auth.js';
 import type { GatewayConfig } from './config.js';
+import { registerEnterpriseRoutes } from './enterprise/routes.js';
+import { EnterpriseTenantStore } from './enterprise/tenantStore.js';
 import { LiveGatewaySession } from './liveSession.js';
 import { createLlmProvider } from './llm/factory.js';
 import {
@@ -32,6 +40,11 @@ export interface GatewayServerOptions {
   readonly knowledgeService?: KnowledgeBaseService;
   readonly postCallQueue?: PostCallJobQueue;
   readonly playbookRegistry?: TenantPlaybookRegistry;
+  readonly enterpriseStore?: EnterpriseTenantStore;
+  readonly hubspotProvider?: HubSpotCRMProvider | null;
+  readonly mondayProvider?: MondayCRMProvider | null;
+  readonly webhookDispatcher?: WebhookDispatcher;
+  readonly calendarProvider?: CalendarProvider;
   readonly logger?: boolean;
 }
 
@@ -41,6 +54,7 @@ export interface RunningGatewayServer {
   readonly knowledgeService: KnowledgeBaseService;
   readonly postCallQueue: PostCallJobQueue;
   readonly playbookRegistry: TenantPlaybookRegistry;
+  readonly enterpriseStore: EnterpriseTenantStore;
   readonly address: () => string;
   readonly wsUrl: () => string;
   readonly close: () => Promise<void>;
@@ -78,10 +92,28 @@ export async function createGatewayServer(
   const knowledgeService = options.knowledgeService ?? createKnowledgeBaseService(config);
   const postCallQueue = options.postCallQueue ?? new PostCallJobQueue();
   const playbookRegistry = options.playbookRegistry ?? new TenantPlaybookRegistry();
+  const enterpriseStore = options.enterpriseStore ?? new EnterpriseTenantStore();
 
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 12 * 1024 * 1024 });
   await app.register(websocket, {
     options: { maxPayload: 128 * 1024 }
+  });
+
+  app.addHook('onSend', async (req, reply, payload) => {
+    const reqOrigin = req.headers.origin;
+    if (
+      reqOrigin &&
+      (reqOrigin === config.DASHBOARD_ORIGIN || config.NODE_ENV !== 'production')
+    ) {
+      reply.header('Access-Control-Allow-Origin', reqOrigin);
+      reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    }
+    return payload;
+  });
+
+  app.options('/*', async (_req, reply) => {
+    return reply.code(204).send();
   });
 
   const activeByUser = new Map<string, Set<LiveGatewaySession>>();
@@ -143,7 +175,17 @@ export async function createGatewayServer(
       });
     }
     try {
-      const doc = await knowledgeService.uploadDocument(req.authClaims!.tid, parsed.data);
+      const claims = req.authClaims!;
+      const doc = await knowledgeService.uploadDocument(claims.tid, parsed.data);
+      enterpriseStore.recordAudit({
+        tenantId: claims.tid,
+        actorId: claims.sub,
+        actorRole: claims.role,
+        action: 'knowledge.uploaded',
+        targetType: 'knowledge_doc',
+        targetId: doc.id,
+        summaryHe: `הועלה מסמך למאגר הידע: ${doc.title}`
+      });
       return reply.code(201).send({ doc });
     } catch (err) {
       return reply.code(400).send({
@@ -162,7 +204,17 @@ export async function createGatewayServer(
       });
     }
     try {
-      const doc = await knowledgeService.importUrl(req.authClaims!.tid, parsed.data);
+      const claims = req.authClaims!;
+      const doc = await knowledgeService.importUrl(claims.tid, parsed.data);
+      enterpriseStore.recordAudit({
+        tenantId: claims.tid,
+        actorId: claims.sub,
+        actorRole: claims.role,
+        action: 'knowledge.uploaded',
+        targetType: 'knowledge_doc',
+        targetId: doc.id,
+        summaryHe: `יובא עמוד למאגר הידע: ${doc.title}`
+      });
       return reply.code(201).send({ doc });
     } catch (err) {
       return reply.code(400).send({
@@ -176,8 +228,9 @@ export async function createGatewayServer(
     '/api/knowledge/docs/:docId',
     { preHandler: requireHttpAuth },
     async (req, reply) => {
+      const claims = req.authClaims!;
       const deleted = await knowledgeService.deleteDocument(
-        req.authClaims!.tid,
+        claims.tid,
         req.params.docId
       );
       if (!deleted) {
@@ -186,6 +239,15 @@ export async function createGatewayServer(
           messageHe: 'המסמך לא נמצא במאגר הארגון'
         });
       }
+      enterpriseStore.recordAudit({
+        tenantId: claims.tid,
+        actorId: claims.sub,
+        actorRole: claims.role,
+        action: 'knowledge.deleted',
+        targetType: 'knowledge_doc',
+        targetId: req.params.docId,
+        summaryHe: `נמחק מסמך ממאגר הידע: ${req.params.docId}`
+      });
       return reply.code(200).send({ deleted: true });
     }
   );
@@ -224,7 +286,17 @@ export async function createGatewayServer(
         issues: parsed.error.issues
       });
     }
-    const playbook = playbookRegistry.createForTenant(req.authClaims!.tid, parsed.data);
+    const claims = req.authClaims!;
+    const playbook = playbookRegistry.createForTenant(claims.tid, parsed.data);
+    enterpriseStore.recordAudit({
+      tenantId: claims.tid,
+      actorId: claims.sub,
+      actorRole: claims.role,
+      action: 'playbook.created',
+      targetType: 'playbook',
+      targetId: playbook.id,
+      summaryHe: `נוצר פלייבוק חדש: ${playbook.nameHe}`
+    });
     return reply.code(201).send({ playbook });
   });
 
@@ -275,6 +347,21 @@ export async function createGatewayServer(
       return reply.code(200).send({ wrapUp });
     }
   );
+
+  // ============================================================================
+  // שלב 7 — דשבורד ארגוני, RBAC, פרטיות/DSAR, Audit Log, CRM Sync, Webhooks ויומן
+  // ============================================================================
+  registerEnterpriseRoutes({
+    app,
+    config,
+    requireHttpAuth,
+    postCallQueue,
+    enterpriseStore,
+    hubspotProvider: options.hubspotProvider,
+    mondayProvider: options.mondayProvider,
+    webhookDispatcher: options.webhookDispatcher,
+    calendarProvider: options.calendarProvider
+  });
 
   app.get(
     LIVE_WS_PATH,
@@ -358,6 +445,7 @@ export async function createGatewayServer(
     knowledgeService,
     postCallQueue,
     playbookRegistry,
+    enterpriseStore,
     address: () => defaultHttpUrl,
     wsUrl: () => `${defaultHttpUrl.replace(/^http/, 'ws')}${LIVE_WS_PATH}`,
     async close(): Promise<void> {

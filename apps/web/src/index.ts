@@ -22,4 +22,6 @@ export function getDashboardShellMeta(
 }
 
 export * from './api/knowledgeApi.js';
+export * from './api/dashboardApi.js';
 export * from './components/RagPlayground.js';
+export * from './components/DashboardApp.js';

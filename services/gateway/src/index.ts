@@ -33,6 +33,8 @@ export * from './rag/knowledgeService.js';
 export * from './rag/factory.js';
 export * from './eval/sttEval.js';
 export * from './eval/suggestionEval.js';
+export * from './enterprise/tenantStore.js';
+export * from './enterprise/routes.js';
 
 export interface GatewayHealthStatus {
   readonly status: 'ok';

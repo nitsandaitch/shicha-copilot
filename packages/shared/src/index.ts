@@ -8,3 +8,4 @@ export * from './latency.js';
 export * from './wer.js';
 export * from './knowledge.js';
 export * from './postCall.js';
+export * from './dashboard.js';

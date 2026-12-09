@@ -148,6 +148,19 @@ pnpm --filter @shicha/gateway start
 - פלייבוקים (BANT, SPICED ופלייבוקים מותאמים פר-ארגון): `GET /api/playbooks`, `POST /api/playbooks`.
 - תוצרי Wrap-up (סיכום, key points, משימות עם אחראי/עדיפות, משוב 0–10 ב-5 קטגוריות מותנה ב-≥ 10 קטעים, וטיוטות מייל/WhatsApp ב-3 סגנונות): נוצרים אוטומטית ב-WebSocket (`call.wrapup`) בסיום שיחה וכן דרך `POST /api/calls/:callId/wrapup` ו-`GET /api/calls/:callId/wrapup`.
 
+## דשבורד ארגוני (Next.js 15 RTL) ואינטגרציות CRM/יומן/Webhooks (שלב 7)
+
+```bash
+# הפעלת הדשבורד הארגוני בעברית מלאה (RTL) על פורט 3000
+pnpm --filter @shicha/web dev
+# או בניית ייצור והרצה
+pnpm --filter @shicha/web build
+pnpm --filter @shicha/web start
+```
+
+- **8 מסכי דשבורד RTL (`apps/web`):** שיחות (חיפוש, פירוט, סנכרון CRM, ייצוא DSAR ומחיקה מיידית), מאגר ידע (`RagPlayground`), שליפים (`Cues`), פלייבוקים, אנליטיקה, צוות ו-RBAC, אינטגרציות ו-Webhooks, ופרטיות + Audit Log.
+- **נתיבי API ארגוניים (`services/gateway`):** `GET /api/v1/conversations`, `GET /api/v1/conversations/:callId`, `DELETE /api/calls/:callId` (AC-28), `POST /api/calls/:callId/export` (DSAR), `POST /api/calls/:callId/sync` (HubSpot `2026-09` / Monday `2026-10` / Webhook / Mock — AC-21), `/api/cues`, `/api/users` (RBAC), `/api/privacy`, `/api/audit-logs` (AC-29), `/api/analytics/summary`, `/api/webhooks`, ו-`GET /api/calendar/upcoming` (Google Calendar v3 / Mock).
+
 ## עקרונות אבטחה ופרטיות (תיקון 13)
 
 - **אפס מפתחות בלקוח:** אפליקציית הדסקטופ לעולם אינה מחזיקה מפתחות STT/LLM/CRM — כל התקשורת עוברת דרך `services/gateway`.

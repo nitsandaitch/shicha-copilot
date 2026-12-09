@@ -83,4 +83,18 @@ export class PostCallJobQueue {
     }
     return job;
   }
+
+  /**
+   * מחיקת שיחה ונתוני אחרי-שיחה מיידית ומבודדת לפי דייר (AC-28).
+   */
+  public deleteWrapUpForTenant(tenantId: string, callId: string): boolean {
+    const key = `${tenantId}:${callId}`;
+    const existed = this.latestByCallKey.delete(key);
+    for (const [jobId, record] of this.jobs.entries()) {
+      if (record.tenantId === tenantId && record.callId === callId) {
+        this.jobs.delete(jobId);
+      }
+    }
+    return existed;
+  }
 }

@@ -32,7 +32,17 @@ const GatewayEnvSchema = z.object({
   EMBEDDING_API_KEY: z.string().default(''),
   EMBEDDING_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
-  GATEWAY_MAX_SESSIONS_PER_USER: z.coerce.number().int().min(1).max(10).default(2)
+  GATEWAY_MAX_SESSIONS_PER_USER: z.coerce.number().int().min(1).max(10).default(2),
+  DASHBOARD_ORIGIN: z.string().default('http://localhost:3000'),
+  HUBSPOT_ACCESS_TOKEN: z.string().default(''),
+  HUBSPOT_BASE_URL: z.string().url().default('https://api.hubapi.com'),
+  HUBSPOT_API_VERSION: z.string().default('2026-09'),
+  MONDAY_API_TOKEN: z.string().default(''),
+  MONDAY_BOARD_ID: z.string().default(''),
+  MONDAY_ENDPOINT_URL: z.string().url().default('https://api.monday.com/v2'),
+  MONDAY_API_VERSION: z.string().default('2026-10'),
+  GOOGLE_CALENDAR_ACCESS_TOKEN: z.string().default(''),
+  GOOGLE_CALENDAR_ID: z.string().default('primary')
 });
 
 export type GatewayConfig = z.infer<typeof GatewayEnvSchema> & {
