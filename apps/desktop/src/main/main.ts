@@ -58,6 +58,7 @@ for (const stream of [process.stdout, process.stderr]) {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let controlCenterWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let controller: OverlayController | null = null;
 let hotkeyManager: GlobalHotkeyManager | null = null;
@@ -65,6 +66,43 @@ let policyService: EnterprisePolicyService | null = null;
 const resourceMonitor = new ResourceBudgetMonitor();
 let tickInterval: NodeJS.Timeout | null = null;
 let isQuittingCompletely = false;
+
+function getDashboardUrl(): string {
+  return process.env['SHICHA_DASHBOARD_URL'] ?? 'http://127.0.0.1:3000';
+}
+
+function openControlCenterWindow(): void {
+  if (controlCenterWindow && !controlCenterWindow.isDestroyed()) {
+    controlCenterWindow.show();
+    controlCenterWindow.focus();
+    return;
+  }
+
+  controlCenterWindow = new BrowserWindow({
+    width: 1180,
+    height: 760,
+    minWidth: 900,
+    minHeight: 600,
+    title: `${BRAND_CONFIG.productNameHe} — מרכז בקרה ומאגר ידע`,
+    backgroundColor: '#f8fafc',
+    show: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true
+    }
+  });
+
+  controlCenterWindow.on('close', (event) => {
+    if (!isQuittingCompletely) {
+      event.preventDefault();
+      controlCenterWindow?.hide();
+    }
+  });
+
+  void controlCenterWindow.loadURL(getDashboardUrl());
+}
 
 function refreshTray(ctrl: OverlayController): void {
   if (!tray) {
@@ -81,6 +119,7 @@ function refreshTray(ctrl: OverlayController): void {
     onToggleVisibility: () => ctrl.toggleVisibilityFromHotkeyOrTray(),
     onToggleRecording: () => ctrl.toggleRecordingFromHotkeyOrTray(),
     onToggleGhost: () => ctrl.toggleGhostMode(),
+    onOpenControlCenter: () => openControlCenterWindow(),
     onOpenSettings: () => ctrl.transitionTo('S4_LIVE_EXPANDED'),
     onSnoozeOneHour: () => {
       void ctrl.handleCommand({ kind: 'session:pause' });
@@ -103,8 +142,8 @@ async function bootstrapOverlayApp(): Promise<void> {
       ? process.platform
       : 'linux';
 
-  if (platform === 'darwin') {
-    // סעיף 4.8: הסתרת אייקון מה-Dock כברירת מחדל (LSUIElement)
+  if (platform === 'darwin' && !process.env['SHICHA_DASHBOARD_URL']) {
+    // סעיף 4.8: הסתרת אייקון מה-Dock במצב חלון צף בלבד (LSUIElement)
     app.dock?.hide();
   }
 
@@ -117,8 +156,13 @@ async function bootstrapOverlayApp(): Promise<void> {
   }
   resourceMonitor.sampleCurrentProcess();
 
-  // אכיפת CSP קשיח על כל תגובות ה-Renderer (כלל 6)
+  // אכיפת CSP קשיח על תגובות חלון ה-Overlay (כלל 6), בלי לחסום את Next.js ב-Control Center המקומי
+  const dashboardOrigin = new URL(getDashboardUrl()).origin;
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (details.url.startsWith(dashboardOrigin)) {
+      callback({ responseHeaders: details.responseHeaders });
+      return;
+    }
     callback({
       responseHeaders: {
         ...details.responseHeaders,
@@ -126,6 +170,10 @@ async function bootstrapOverlayApp(): Promise<void> {
       }
     });
   });
+
+  if (process.env['SHICHA_DASHBOARD_URL']) {
+    openControlCenterWindow();
+  }
 
   const preloadPath = path.resolve(__dirname, '../preload-cjs/preload/preload.js');
   const winConfig = buildOverlayBrowserWindowConfig({

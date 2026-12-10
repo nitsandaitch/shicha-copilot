@@ -6,6 +6,7 @@ export interface TrayMenuActionHandlers {
   readonly onToggleVisibility: () => void;
   readonly onToggleRecording: () => void;
   readonly onToggleGhost: () => void;
+  readonly onOpenControlCenter?: () => void;
   readonly onOpenSettings: () => void;
   readonly onSnoozeOneHour: () => void;
   readonly onHideToTray: () => void;
@@ -101,6 +102,15 @@ export function buildTrayMenuTemplate(
       checked: snapshot.ghostMode,
       click: handlers.onToggleGhost
     },
+    ...(handlers.onOpenControlCenter
+      ? [
+          {
+            id: 'open-control-center',
+            label: 'פתח מרכז בקרה ומאגר ידע (Dashboard)...',
+            click: handlers.onOpenControlCenter
+          }
+        ]
+      : []),
     {
       id: 'open-settings',
       label: 'הגדרות ובדיקת שיתוף מסך...',

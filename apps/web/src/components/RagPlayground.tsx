@@ -65,6 +65,51 @@ export function RagPlayground({
     }
   };
 
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) {
+      return;
+    }
+    const lower = file.name.toLowerCase();
+    const detectedType: 'pdf' | 'md' | 'txt' = lower.endsWith('.pdf')
+      ? 'pdf'
+      : lower.endsWith('.md')
+        ? 'md'
+        : 'txt';
+
+    setBusy(true);
+    setErrorHe(null);
+    try {
+      if (detectedType === 'pdf') {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 1) {
+          binary += String.fromCharCode(bytes[i]!);
+        }
+        const created = await api.uploadDoc({
+          title: file.name,
+          sourceType: 'pdf',
+          contentBase64: btoa(binary)
+        });
+        setDocs((prev) => [created, ...prev]);
+      } else {
+        const text = await file.text();
+        const created = await api.uploadDoc({
+          title: file.name,
+          sourceType: detectedType,
+          contentText: text
+        });
+        setDocs((prev) => [created, ...prev]);
+      }
+    } catch (err) {
+      setErrorHe(err instanceof Error ? err.message : 'שגיאה בקריאת או העלאת הקובץ');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleImportUrl = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
     if (!importUrl.trim()) {
@@ -217,7 +262,29 @@ export function RagPlayground({
           onSubmit={(e) => void handleUploadText(e)}
           style={{ border: '1px solid #d4d4d8', borderRadius: 10, padding: 14, display: 'grid', gap: 8 }}
         >
-          <h2 style={{ margin: 0, fontSize: 15 }}>העלאת מסמך (TXT / MD / PDF)</h2>
+          <h2 style={{ margin: 0, fontSize: 15 }}>העלאת מסמך חברה (PDF / TXT / MD)</h2>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '8px 10px',
+              borderRadius: 8,
+              border: '1px dashed #2563eb',
+              background: '#eff6ff',
+              fontSize: 12.5,
+              cursor: 'pointer'
+            }}
+          >
+            <span>בחר קובץ PDF / TXT / MD מהמחשב להעלאה מיידית</span>
+            <input
+              type="file"
+              accept=".pdf,.txt,.md,text/plain,text/markdown,application/pdf"
+              disabled={busy}
+              onChange={(e) => void handleFilePick(e)}
+              style={{ maxWidth: 180, fontSize: 12 }}
+            />
+          </label>
           <input
             type="text"
             aria-label="שם המסמך"
