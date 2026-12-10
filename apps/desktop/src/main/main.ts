@@ -48,6 +48,15 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// מניעת קריסת EIO/EPIPE ב-macOS/Linux כאשר החלון ממשיך לרוץ ב-Tray אחרי סגירת הטרמינל
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EIO' || err.code === 'EPIPE') {
+      return;
+    }
+  });
+}
+
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let controller: OverlayController | null = null;
