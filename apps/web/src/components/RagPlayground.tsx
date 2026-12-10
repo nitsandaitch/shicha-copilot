@@ -116,7 +116,7 @@ export function RagPlayground({
       lang="he"
       data-testid="rag-playground-root"
       style={{
-        fontFamily: 'Heebo, Rubik, system-ui, sans-serif',
+        fontFamily: "'Google Sans', system-ui, -apple-system, sans-serif",
         maxWidth: 920,
         marginInline: 'auto',
         padding: 20,

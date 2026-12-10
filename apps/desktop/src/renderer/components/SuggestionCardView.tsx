@@ -4,9 +4,11 @@ import { getOverlayBridge } from '../bridge.js';
 
 interface Props {
   readonly card: ActiveCardSnapshot;
+  /** משפט הלקוח האחרון שהפעיל את הכרטיס (להקשר מיידי ונקי) */
+  readonly customerContextHe?: string;
 }
 
-export function SuggestionCardView({ card }: Props): React.JSX.Element {
+export function SuggestionCardView({ card, customerContextHe }: Props): React.JSX.Element {
   const bridge = getOverlayBridge();
   const [copied, setCopied] = useState(false);
 
@@ -20,7 +22,7 @@ export function SuggestionCardView({ card }: Props): React.JSX.Element {
     ? 'לא מופיע בחומר — אמת לפני התחייבות'
     : card.output.sources[0]
       ? `${card.output.sources[0].title}${card.output.sources[0].page ? ` · עמ׳ ${card.output.sources[0].page}` : ''}`
-      : 'ידע שיחה חי';
+      : 'מסמכי החברה';
 
   const handleCopy = (): void => {
     void navigator.clipboard?.writeText(card.output.text_he);
@@ -48,15 +50,16 @@ export function SuggestionCardView({ card }: Props): React.JSX.Element {
         void bridge.sendCommand({ kind: 'card:hover', frozen: false });
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+      {/* שורה עליונה: תגית זיהוי + טיימר שקט וכפתור הצמדה */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span className="card-badge">{card.output.title_he}</span>
         <div className="toolbar-group">
-          <span className="ltr-num muted-text">
+          <span className="ltr-num muted-text" style={{ fontSize: 11.5 }}>
             {card.pinned ? '📌' : `${card.remainingSeconds}s`}
           </span>
           <button
             type="button"
-            className="btn"
+            className="btn btn--subtle"
             onClick={() => {
               void bridge.sendCommand({ kind: 'card:toggle-pin' });
             }}
@@ -66,10 +69,20 @@ export function SuggestionCardView({ card }: Props): React.JSX.Element {
         </div>
       </div>
 
-      <p className="card-quote">״{card.output.text_he}״</p>
+      {/* הקשר קצר של מה שהלקוח אמר */}
+      {customerContextHe ? (
+        <div className="card-trigger-context">
+          לקוח: ״{customerContextHe}״
+        </div>
+      ) : null}
 
-      <div className="muted-text">
-        מקור: <strong style={{ color: 'var(--text-primary)' }}>{sourceLabel}</strong>
+      {/* התשובה המוכנה — המרכז הוויזואלי הברור ביותר בחלון */}
+      <p className="card-quote">{card.output.text_he}</p>
+
+      {/* מקור מאומת ממסמכי החברה */}
+      <div className="source-pill">
+        <span>מקור:</span>
+        <strong>{sourceLabel}</strong>
       </div>
 
       <div className="progress-track">
@@ -79,19 +92,20 @@ export function SuggestionCardView({ card }: Props): React.JSX.Element {
         />
       </div>
 
+      {/* פעולות מינימליות נקיות */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
         <div className="toolbar-group">
-          <button type="button" className="btn" onClick={handleCopy}>
-            {copied ? '✓ הועתק' : 'העתק'}
+          <button type="button" className="btn btn--primary" onClick={handleCopy}>
+            {copied ? '✓ הועתק' : 'העתק תשובה'}
           </button>
-          <button type="button" className="btn" onClick={handleSaveAsCue}>
-            + שמור כ-Cue
+          <button type="button" className="btn btn--subtle" onClick={handleSaveAsCue}>
+            + Cue
           </button>
         </div>
         <div className="toolbar-group">
           <button
             type="button"
-            className="btn"
+            className="btn btn--subtle"
             aria-label="הצעה מועילה"
             onClick={() => {
               void bridge.sendCommand({ kind: 'card:rate', vote: 'up' });
@@ -101,7 +115,7 @@ export function SuggestionCardView({ card }: Props): React.JSX.Element {
           </button>
           <button
             type="button"
-            className="btn"
+            className="btn btn--subtle"
             aria-label="הצעה לא רלוונטית"
             onClick={() => {
               void bridge.sendCommand({ kind: 'card:rate', vote: 'down' });

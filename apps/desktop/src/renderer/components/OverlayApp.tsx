@@ -21,6 +21,7 @@ export function OverlayApp(): React.JSX.Element {
   const [cueWhen, setCueWhen] = useState('');
   const [cueThen, setCueThen] = useState('');
   const [onboardingStep, setOnboardingStep] = useState(1);
+  const [showFullTranscript, setShowFullTranscript] = useState(false);
 
   const askInputRef = useRef<HTMLInputElement | null>(null);
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
@@ -563,8 +564,14 @@ export function OverlayApp(): React.JSX.Element {
     );
   }
 
-  // Default S4: Live Expanded (380x560)
+  // Default S4: Live Expanded — תצוגה נקייה וממוקדת בניתוח מהיר ותשובה ממסמכי החברה
   const overTalking = snapshot.talkRatioRepPct > 65;
+  const latestCustomerLine = [...snapshot.transcript]
+    .reverse()
+    .find((line) => line.channel === 'customer')?.text;
+  const visibleTranscript = showFullTranscript
+    ? snapshot.transcript.slice(-6)
+    : snapshot.transcript.slice(-2);
 
   return (
     <div className="overlay-backdrop">
@@ -574,7 +581,7 @@ export function OverlayApp(): React.JSX.Element {
         onPointerEnter={handleInteractiveEnter}
         onPointerLeave={handleInteractiveLeave}
       >
-        {/* Toolbar & Drag Handle */}
+        {/* סרגל עליון נקי ומינימלי */}
         <header
           className="toolbar-header"
           onPointerDown={onDragPointerDown}
@@ -583,10 +590,33 @@ export function OverlayApp(): React.JSX.Element {
         >
           <div className="toolbar-group">
             <span className={snapshot.isRecording ? 'rec-dot' : 'rec-dot rec-dot--idle'} />
-            <span className="ltr-num">{formatElapsed(snapshot.callElapsedSeconds)}</span>
+            <span className="ltr-num" style={{ fontSize: 12.5, fontWeight: 600 }}>
+              {formatElapsed(snapshot.callElapsedSeconds)}
+            </span>
+            <span
+              className={`ratio-pill ${overTalking ? 'ratio-pill--warn' : ''}`}
+              title={`יחס דיבור: אני ${snapshot.talkRatioRepPct}% · לקוח ${100 - snapshot.talkRatioRepPct}%`}
+            >
+              אני {snapshot.talkRatioRepPct}%
+            </span>
+            {!snapshot.liveTranscription?.connected ? (
+              <button
+                type="button"
+                className="btn btn--subtle"
+                title="קדם תור שיחה לדוגמה"
+                onClick={() => {
+                  void bridge.sendCommand({ kind: 'session:simulate-turn' });
+                }}
+              >
+                +תור
+              </button>
+            ) : null}
+          </div>
+
+          <div className="toolbar-group">
             <button
               type="button"
-              className="btn"
+              className="btn btn--subtle"
               title="השהה"
               onClick={() => {
                 void bridge.sendCommand({ kind: 'session:pause' });
@@ -596,20 +626,7 @@ export function OverlayApp(): React.JSX.Element {
             </button>
             <button
               type="button"
-              className="btn"
-              title="קדם תור שיחה (Mock)"
-              onClick={() => {
-                void bridge.sendCommand({ kind: 'session:simulate-turn' });
-              }}
-            >
-              +תור Mock
-            </button>
-          </div>
-
-          <div className="toolbar-group">
-            <button
-              type="button"
-              className="btn"
+              className="btn btn--subtle"
               title="תצוגה קומפקטית"
               onClick={() => {
                 void bridge.sendCommand({ kind: 'window:set-state', state: 'S3_LIVE_COMPACT' });
@@ -619,7 +636,7 @@ export function OverlayApp(): React.JSX.Element {
             </button>
             <button
               type="button"
-              className="btn"
+              className="btn btn--subtle"
               title="כווץ לסרגל"
               onClick={() => {
                 void bridge.sendCommand({ kind: 'window:set-state', state: 'S1_COLLAPSED' });
@@ -640,7 +657,7 @@ export function OverlayApp(): React.JSX.Element {
           </div>
         </header>
 
-        {/* Navigation Tabs */}
+        {/* טאבים נקיים */}
         <nav className="tabs-bar" aria-label="טאבים של החלון הצף">
           <div className="toolbar-group">
             <button
@@ -648,7 +665,7 @@ export function OverlayApp(): React.JSX.Element {
               className={`tab-btn ${activeTab === 'insights' ? 'tab-btn--active' : ''}`}
               onClick={() => setActiveTab('insights')}
             >
-              תובנות
+              ניתוח מהיר
             </button>
             <button
               type="button"
@@ -664,63 +681,56 @@ export function OverlayApp(): React.JSX.Element {
             >
               שליפים ({snapshot.cues.length})
             </button>
-            <button
-              type="button"
-              className={`tab-btn ${activeTab === 'settings' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('settings')}
-            >
-              ⚙
-            </button>
           </div>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'settings' ? 'tab-btn--active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+            aria-label="הגדרות"
+          >
+            ⚙
+          </button>
         </nav>
 
-        {/* Tab Body */}
+        {/* גוף החלון */}
         <div className="panel-body">
           {activeTab === 'insights' && (
             <>
-              {snapshot.activeCard ? <SuggestionCardView card={snapshot.activeCard} /> : null}
-
-              {/* Playbook BANT */}
-              <section className="surface-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                  <span>פלייבוק · BANT</span>
-                  <span className="ltr-num">
-                    {snapshot.playbook.filter((f) => f.filled).length}/{snapshot.playbook.length}
-                  </span>
-                </div>
-                {snapshot.playbook.map((field) => (
-                  <div key={field.key} style={{ fontSize: 12 }}>
-                    <strong>{field.filled ? '☑' : '☐'} {field.labelHe}:</strong>{' '}
-                    {field.filled ? (
-                      <span style={{ color: 'var(--status-success)' }}>{field.value}</span>
-                    ) : (
-                      <span className="muted-text">{field.recommendedQuestionHe}</span>
-                    )}
+              {/* מרכז המסך: ניתוח מהיר + תשובה מוכנה ממסמכי החברה */}
+              {snapshot.activeCard ? (
+                <SuggestionCardView
+                  card={snapshot.activeCard}
+                  customerContextHe={latestCustomerLine}
+                />
+              ) : (
+                <section className="surface-box" style={{ padding: 16, gap: 6 }}>
+                  <strong style={{ fontSize: 14 }}>מאזין ללקוח...</strong>
+                  <div className="muted-text" style={{ lineHeight: 1.55 }}>
+                    ברגע שתעלה התנגדות או שאלה על המוצר, תופיע כאן תשובה מוכנה ומבוססת על מסמכי החברה.
                   </div>
+                </section>
+              )}
+
+              {/* שורת BANT קומפקטית — ללא עומס טקסט (מעבר עכבר מציג שאלה מומלצת) */}
+              <section className="bant-strip" aria-label="כיסוי פלייבוק BANT">
+                {snapshot.playbook.map((field) => (
+                  <span
+                    key={field.key}
+                    className={`bant-pill ${field.filled ? 'bant-pill--filled' : ''}`}
+                    title={
+                      field.filled
+                        ? `${field.labelHe}: ${field.value}`
+                        : `שאלה מומלצת: ${field.recommendedQuestionHe}`
+                    }
+                  >
+                    <span>{field.filled ? '✓' : '○'}</span>
+                    <span>{field.labelHe.split(' ')[0]}</span>
+                  </span>
                 ))}
               </section>
 
-              {/* Talk Ratio */}
-              <section className="surface-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                  <strong>יחס דיבור</strong>
-                  <span style={{ color: overTalking ? 'var(--status-danger)' : 'var(--text-secondary)' }}>
-                    אני {snapshot.talkRatioRepPct}% · לקוח {100 - snapshot.talkRatioRepPct}%
-                  </span>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${snapshot.talkRatioRepPct}%`,
-                      background: overTalking ? 'var(--status-danger)' : 'var(--accent-primary)'
-                    }}
-                  />
-                </div>
-              </section>
-
-              {/* Live Transcript (Partial / Final + אני / לקוח + Latency + trace_id) */}
-              <section className="surface-box" data-testid="live-transcript-box">
+              {/* תמלול חי שקט ונקי (2 שורות אחרונות כברירת מחדל + הרחבה לפי צורך) */}
+              <section className="transcript-quiet" data-testid="live-transcript-box">
                 <div
                   style={{
                     display: 'flex',
@@ -729,25 +739,34 @@ export function OverlayApp(): React.JSX.Element {
                     gap: 6
                   }}
                 >
-                  <strong>
-                    תמלול חי{' '}
-                    <span className="muted-text" style={{ fontWeight: 400, fontSize: 11 }}>
-                      (לחיצה להעתקה)
-                    </span>
-                  </strong>
-                  <span
-                    className="ltr-num muted-text"
-                    style={{ fontSize: 11 }}
-                    title={snapshot.liveTranscription?.traceId ?? 'mock-session'}
-                  >
-                    {snapshot.liveTranscription?.connected
-                      ? `LIVE · ${snapshot.liveTranscription.sttProvider}`
-                      : snapshot.liveTranscription?.sttProvider ?? 'mock-offline'}
-                    {snapshot.liveTranscription?.latencyP50Ms !== null &&
-                    snapshot.liveTranscription?.latencyP50Ms !== undefined
-                      ? ` · p50 ${Math.round(snapshot.liveTranscription.latencyP50Ms)}ms`
-                      : ''}
+                  <span className="muted-text" style={{ fontSize: 11.5, fontWeight: 600 }}>
+                    תמלול חי
                   </span>
+                  <div className="toolbar-group">
+                    <span
+                      className="ltr-num muted-text"
+                      style={{ fontSize: 10.5 }}
+                      title={snapshot.liveTranscription?.traceId ?? 'mock-session'}
+                    >
+                      {snapshot.liveTranscription?.connected
+                        ? `LIVE · ${snapshot.liveTranscription.sttProvider}`
+                        : snapshot.liveTranscription?.sttProvider ?? 'mock-offline'}
+                      {snapshot.liveTranscription?.latencyP50Ms !== null &&
+                      snapshot.liveTranscription?.latencyP50Ms !== undefined
+                        ? ` · p50 ${Math.round(snapshot.liveTranscription.latencyP50Ms)}ms`
+                        : ''}
+                    </span>
+                    {snapshot.transcript.length > 2 ? (
+                      <button
+                        type="button"
+                        className="btn btn--subtle"
+                        style={{ fontSize: 11, paddingBlock: 1, paddingInline: 5 }}
+                        onClick={() => setShowFullTranscript((v) => !v)}
+                      >
+                        {showFullTranscript ? 'צמצם' : 'הרחב'}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 {snapshot.liveTranscription?.lastNoticeHe ? (
                   <div
@@ -757,22 +776,21 @@ export function OverlayApp(): React.JSX.Element {
                     {snapshot.liveTranscription.lastNoticeHe}
                   </div>
                 ) : null}
-                {snapshot.transcript.length === 0 ? (
-                  <div className="muted-text" style={{ fontSize: 12 }}>
-                    ממתין לדיבור בערוצי מיקרופון (אני) ושמע מערכת (לקוח)...
+                {visibleTranscript.length === 0 ? (
+                  <div className="muted-text" style={{ fontSize: 11.5 }}>
+                    ממתין לדיבור...
                   </div>
                 ) : (
-                  snapshot.transcript.slice(-6).map((line) => (
+                  visibleTranscript.map((line) => (
                     <div
                       key={line.id}
+                      className="transcript-line"
                       data-testid={line.isFinal ? 'transcript-final' : 'transcript-partial'}
                       style={{
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        opacity: line.isFinal ? 1 : 0.78,
+                        opacity: line.isFinal ? 0.95 : 0.72,
                         fontStyle: line.isFinal ? 'normal' : 'italic'
                       }}
-                      title={line.traceId ? `trace: ${line.traceId}` : undefined}
+                      title="לחיצה להעתקה"
                       onClick={() => {
                         void navigator.clipboard?.writeText(line.text);
                       }}
@@ -786,8 +804,7 @@ export function OverlayApp(): React.JSX.Element {
                         }}
                       >
                         {line.channel === 'customer' ? 'לקוח' : 'אני'}
-                      </strong>{' '}
-                      <span className="ltr-num muted-text">{line.timeFormatted}</span>
+                      </strong>
                       {!line.isFinal ? (
                         <span className="muted-text" style={{ fontSize: 10 }}>
                           {' '}
@@ -932,7 +949,7 @@ export function OverlayApp(): React.JSX.Element {
             type="text"
             className="text-input"
             data-testid="ask-ai-input"
-            placeholder="שאל AI (Ctrl+Shift+Enter)..."
+            placeholder="שאל על מסמכי החברה..."
             value={askInput}
             onFocus={enableKeyboardFocus}
             onBlur={releaseKeyboardFocus}

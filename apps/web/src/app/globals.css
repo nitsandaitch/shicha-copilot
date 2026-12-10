@@ -22,7 +22,7 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Heebo', 'Rubik', system-ui, -apple-system, sans-serif;
+  font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
 }
 
