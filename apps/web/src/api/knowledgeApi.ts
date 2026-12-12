@@ -30,12 +30,12 @@ const SingleDocResponseSchema = z.object({
  */
 export class KnowledgeApiClient implements KnowledgeApiPort {
   private readonly baseUrl: string;
-  private readonly getToken: () => Promise<string> | string;
+  private readonly getToken: (forceRefresh?: boolean) => Promise<string> | string;
   private readonly fetchImpl: typeof fetch;
 
   public constructor(options: {
     readonly baseUrl: string;
-    readonly getToken: () => Promise<string> | string;
+    readonly getToken: (forceRefresh?: boolean) => Promise<string> | string;
     readonly fetchImpl?: typeof fetch;
   }) {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
@@ -45,15 +45,21 @@ export class KnowledgeApiClient implements KnowledgeApiPort {
   }
 
   private async requestJson(path: string, init: RequestInit): Promise<unknown> {
-    const token = await this.getToken();
-    const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      ...init,
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${token}`,
-        ...(init.headers ?? {})
-      }
-    });
+    const doFetch = async (forceRefresh: boolean): Promise<Response> => {
+      const token = await this.getToken(forceRefresh);
+      return this.fetchImpl(`${this.baseUrl}${path}`, {
+        ...init,
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+          ...(init.headers ?? {})
+        }
+      });
+    };
+    let res = await doFetch(false);
+    if (res.status === 401) {
+      res = await doFetch(true);
+    }
     const body = (await res.json().catch(() => ({}))) as { messageHe?: string; error?: string };
     if (!res.ok) {
       throw new Error(body.messageHe ?? body.error ?? `שגיאת שרת (HTTP ${res.status})`);

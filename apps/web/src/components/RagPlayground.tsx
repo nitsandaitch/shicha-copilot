@@ -33,6 +33,8 @@ export function RagPlayground({
   const [busy, setBusy] = useState(false);
   const [errorHe, setErrorHe] = useState<string | null>(null);
 
+  const [statusHe, setStatusHe] = useState<string | null>(null);
+
   useEffect(() => {
     void api
       .listDocs()
@@ -44,20 +46,32 @@ export function RagPlayground({
 
   const handleUploadText = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (!title.trim() || !contentText.trim()) {
+    const trimmedContent = contentText.trim();
+    if (!trimmedContent) {
+      setErrorHe('הדבק או הקלד תוכן מסמך לפני ההעלאה.');
       return;
     }
+    const firstLine = trimmedContent
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^#+\s*/, '').trim())
+      .find(Boolean);
+    const resolvedTitle =
+      title.trim() ||
+      (firstLine ? `${firstLine.slice(0, 50)}.${sourceType}` : `מסמך ידע חדש.${sourceType}`);
+
     setBusy(true);
     setErrorHe(null);
+    setStatusHe(null);
     try {
       const created = await api.uploadDoc({
-        title: title.trim(),
+        title: resolvedTitle,
         sourceType,
-        contentText: contentText.trim()
+        contentText: trimmedContent
       });
       setDocs((prev) => [created, ...prev]);
       setTitle('');
       setContentText('');
+      setStatusHe(`✓ המסמך "${created.title}" הועלה ואונדקס (${created.chunkCount} מקטעים) וזמין מיד לשיחה החיה.`);
     } catch (err) {
       setErrorHe(err instanceof Error ? err.message : 'שגיאה בהעלאת מסמך');
     } finally {
@@ -175,6 +189,22 @@ export function RagPlayground({
           ארגון פעיל: <strong>{orgNameHe}</strong> · בידוד דיירים (RLS) פעיל · ללא המצאת מחירים או תנאים (AC-15)
         </p>
       </header>
+
+      {statusHe ? (
+        <div
+          role="status"
+          data-testid="rag-status"
+          style={{
+            padding: 10,
+            borderRadius: 8,
+            border: '1px solid #86efac',
+            background: '#dcfce7',
+            color: '#166534'
+          }}
+        >
+          {statusHe}
+        </div>
+      ) : null}
 
       {errorHe ? (
         <div role="alert" data-testid="rag-error" style={{ padding: 10, border: '1px solid #dc2626', color: '#dc2626' }}>

@@ -151,7 +151,7 @@ export async function createGatewayServer(
       if (!parsed.success) {
         return reply.code(400).send({ error: 'INVALID_DEV_TOKEN_REQUEST' });
       }
-      const token = await auth.issue(parsed.data, 3600);
+      const token = await auth.issue(parsed.data, 86400);
       return reply.code(200).send({ token, claims: parsed.data });
     });
   }

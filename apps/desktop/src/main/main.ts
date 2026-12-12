@@ -101,6 +101,19 @@ function openControlCenterWindow(): void {
     }
   });
 
+  controlCenterWindow.webContents.on('context-menu', (_event, params) => {
+    if (params.isEditable || params.selectionText) {
+      const ctxMenu = Menu.buildFromTemplate([
+        { role: 'cut', label: 'גזור', enabled: params.editFlags.canCut },
+        { role: 'copy', label: 'העתק', enabled: params.editFlags.canCopy },
+        { role: 'paste', label: 'הדבק', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', label: 'בחר הכל' }
+      ]);
+      ctxMenu.popup({ window: controlCenterWindow ?? undefined });
+    }
+  });
+
   void controlCenterWindow.loadURL(getDashboardUrl());
 }
 
@@ -142,9 +155,18 @@ async function bootstrapOverlayApp(): Promise<void> {
       ? process.platform
       : 'linux';
 
-  if (platform === 'darwin' && !process.env['SHICHA_DASHBOARD_URL']) {
-    // סעיף 4.8: הסתרת אייקון מה-Dock במצב חלון צף בלבד (LSUIElement)
-    app.dock?.hide();
+  if (platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        { role: 'editMenu' },
+        { role: 'windowMenu' }
+      ])
+    );
+    if (!process.env['SHICHA_DASHBOARD_URL']) {
+      // סעיף 4.8: הסתרת אייקון מה-Dock במצב חלון צף בלבד (LSUIElement)
+      app.dock?.hide();
+    }
   }
 
   // טעינת מדיניות IT מקומית (Windows Registry / macOS Managed Preferences) לפני פתיחת החלון (AC-24)

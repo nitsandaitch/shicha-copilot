@@ -33,30 +33,42 @@ export function LiveDashboardShell(): React.JSX.Element {
       return;
     }
 
+    const fetchDevToken = async (): Promise<string> => {
+      const res = await globalThis.fetch(`${gatewayUrl.replace(/\/+$/, '')}/auth/dev-token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sub: 'admin_desktop_local',
+          tid: 'tenant_local',
+          role: 'admin'
+        })
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as { token?: string };
+      if (!data.token) {
+        throw new Error('Missing token');
+      }
+      return data.token;
+    };
+
     const connectLive = async (): Promise<void> => {
       try {
-        const res = await fetch(`${gatewayUrl.replace(/\/+$/, '')}/auth/dev-token`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            sub: 'admin_desktop_local',
-            tid: 'tenant_local',
-            role: 'admin'
-          })
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data = (await res.json()) as { token?: string };
-        if (!data.token) {
-          throw new Error('Missing token');
-        }
+        let cachedToken = await fetchDevToken();
+        let issuedAt = Date.now();
+        const getToken = async (forceRefresh?: boolean): Promise<string> => {
+          if (forceRefresh || Date.now() - issuedAt > 45 * 60_000) {
+            cachedToken = await fetchDevToken();
+            issuedAt = Date.now();
+          }
+          return cachedToken;
+        };
         if (!cancelled) {
-          const token = data.token;
           setApi(
             new DashboardApiClient({
               baseUrl: gatewayUrl,
-              getToken: () => token
+              getToken
             })
           );
           setOrgNameHe('הארגון שלי (מחובר ל-Gateway חי)');
