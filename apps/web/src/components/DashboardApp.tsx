@@ -388,7 +388,7 @@ export function DashboardApp({
       style={{
         minHeight: '100vh',
         display: 'grid',
-        gridTemplateColumns: '240px 1fr'
+        gridTemplateColumns: '240px minmax(0, 1fr)'
       }}
     >
       {/* תפריט צד ימין (RTL) */}

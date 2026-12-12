@@ -100,7 +100,8 @@ export class DashboardApiClient implements DashboardApiPort {
   }) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.getToken = options.getToken;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl =
+      options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
     this.knowledge = new KnowledgeApiClient(options);
   }
 

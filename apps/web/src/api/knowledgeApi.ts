@@ -40,7 +40,8 @@ export class KnowledgeApiClient implements KnowledgeApiPort {
   }) {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
     this.getToken = options.getToken;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl =
+      options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   private async requestJson(path: string, init: RequestInit): Promise<unknown> {
