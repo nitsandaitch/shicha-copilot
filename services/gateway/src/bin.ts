@@ -24,7 +24,13 @@ function loadDotEnvIfPresent(): void {
         continue;
       }
       const key = line.slice(0, eq).trim();
-      const val = line.slice(eq + 1).trim();
+      let val = line.slice(eq + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+        (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+      ) {
+        val = val.slice(1, -1);
+      }
       if (process.env[key] === undefined) {
         process.env[key] = val;
       }
@@ -44,7 +50,7 @@ async function main(): Promise<void> {
 
   const server = await startGatewayServer({ config, logger: true });
   console.log(
-    `[shicha-gateway] listening on ${server.address()} (WS: ${server.wsUrl()}, STT: ${config.STT_PROVIDER}→${config.STT_FALLBACK_PROVIDER})`
+    `[shicha-gateway] listening on ${server.address()} (WS: ${server.wsUrl()}, STT: ${config.STT_PROVIDER}→${config.STT_FALLBACK_PROVIDER}, LLM: ${config.LLM_PROVIDER})`
   );
 
   const shutdown = async (): Promise<void> => {

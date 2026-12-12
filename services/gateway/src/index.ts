@@ -16,6 +16,7 @@ export * from './stt/failoverProvider.js';
 export * from './stt/factory.js';
 export * from './llm/claudeSchema.js';
 export * from './llm/claudeProvider.js';
+export * from './llm/geminiProvider.js';
 export * from './llm/mockLlmProvider.js';
 export * from './llm/factory.js';
 export * from './orchestrator/turnDetector.js';

@@ -58,9 +58,24 @@ process.once('SIGTERM', () => {
   process.exit(0);
 });
 
+function runSyncStep(label, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(pnpmCmd, args, { stdio: 'inherit', env: process.env });
+    child.on('exit', (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`[${label}] exited with code ${code ?? 'unknown'}`));
+      }
+    });
+    child.on('error', reject);
+  });
+}
+
 async function main() {
   console.log('[shicha] מפעיל את המערכת המלאה: Gateway (:4000) + מרכז בקרה (:3000) + חלון צף...');
 
+  await runSyncStep('gateway-build', ['--filter', '@shicha/gateway', 'build']);
   startChild('gateway', ['--filter', '@shicha/gateway', 'start']);
   await waitForUrl(`${GATEWAY_URL}/health`, 'Gateway');
 

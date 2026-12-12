@@ -79,12 +79,14 @@ describe('שלב 9 — הקשחת Electron Fuses, חלון, אפס סודות ב
     ];
     const forbiddenPatterns = [
       /ANTHROPIC_API_KEY/,
+      /GEMINI_API_KEY/,
       /SONIOX_API_KEY/,
       /DEEPGRAM_API_KEY/,
       /HUBSPOT_ACCESS_TOKEN/,
       /MONDAY_API_TOKEN/,
       /DATABASE_URL/,
       /sk-ant-[a-zA-Z0-9]{10,}/,
+      /AIza[0-9A-Za-z\-_]{20,}/,
       /BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY/
     ];
 
