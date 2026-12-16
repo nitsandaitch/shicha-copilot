@@ -70,6 +70,8 @@ pub struct JsAudioStartOptions {
     pub mic: bool,
     pub system: bool,
     pub target_process_pid: Option<u32>,
+    pub output_device_id: Option<String>,
+    pub input_device_id: Option<String>,
     pub aec_enabled: Option<bool>,
     pub stream_delay_ms: Option<i32>,
 }
@@ -223,6 +225,8 @@ impl NativeAudioEngine {
             mic: options.mic,
             system: options.system,
             target_process_pid: options.target_process_pid,
+            output_device_id: options.output_device_id,
+            input_device_id: options.input_device_id,
             aec_enabled: options.aec_enabled.unwrap_or(true),
             stream_delay_ms: options.stream_delay_ms.unwrap_or(20),
         };

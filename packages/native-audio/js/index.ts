@@ -18,6 +18,8 @@ export interface AudioCaptureStartOptions {
   readonly mic: boolean;
   readonly system: boolean;
   readonly targetProcessPid?: number;
+  readonly outputDeviceId?: string;
+  readonly inputDeviceId?: string;
   readonly aecEnabled?: boolean;
   readonly streamDelayMs?: number;
 }
@@ -91,6 +93,8 @@ interface RawNapiBinding {
         mic: boolean;
         system: boolean;
         targetProcessPid?: number;
+        outputDeviceId?: string;
+        inputDeviceId?: string;
         aecEnabled?: boolean;
         streamDelayMs?: number;
       },
@@ -234,6 +238,8 @@ export class NativeAudioCapture implements AudioCaptureController {
         mic: options.mic,
         system: options.system,
         targetProcessPid: options.targetProcessPid,
+        outputDeviceId: options.outputDeviceId,
+        inputDeviceId: options.inputDeviceId,
         aecEnabled: options.aecEnabled ?? true,
         streamDelayMs: options.streamDelayMs ?? 20
       },

@@ -179,6 +179,18 @@ export const IpcCommandSchema = z.discriminatedUnion('kind', [
     keyterms: z.array(z.string().min(1).max(60)).max(200)
   }),
   z.object({
+    kind: z.literal('server:set-config'),
+    gatewayHttpUrl: z.string().url().max(300),
+    dashboardUrl: z.string().url().max(300).optional()
+  }),
+  z.object({
+    kind: z.literal('audio:set-output-device'),
+    deviceId: z.string().max(300)
+  }),
+  z.object({
+    kind: z.literal('control-center:open')
+  }),
+  z.object({
     kind: z.literal('app:quit-to-tray')
   }),
   z.object({

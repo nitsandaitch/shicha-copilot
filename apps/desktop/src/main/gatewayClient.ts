@@ -77,9 +77,11 @@ export interface LiveGatewayPort {
 
 export interface DesktopLiveGatewayBridgeOptions {
   readonly wsUrl: string;
+  readonly getWsUrl?: () => string;
   readonly httpBaseUrl?: string;
   /** מספק JWT תקף; בסביבת פיתוח בלבד יכול למשוך טוקן פיתוח מ-/auth/dev-token */
   readonly getToken: () => Promise<string>;
+  readonly getOutputDeviceId?: () => string | undefined;
   readonly capture: AudioCaptureController;
   readonly connectTimeoutMs?: number;
 }
@@ -171,7 +173,8 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
     this.latencyTracker = new SpeechOnsetLatencyTracker();
 
     const token = await this.opts.getToken();
-    const ws = new WebSocket(this.opts.wsUrl, {
+    const wsUrl = this.opts.getWsUrl?.() ?? this.opts.wsUrl;
+    const ws = new WebSocket(wsUrl, {
       headers: { Authorization: `Bearer ${token}` }
     });
     this.socket = ws;
@@ -329,7 +332,13 @@ export class DesktopLiveGatewayBridge implements LiveGatewayPort {
       this.socket.send(frame, { binary: true });
     });
 
-    await this.opts.capture.start({ mic: true, system: true, aecEnabled: true });
+    const outputDeviceId = this.opts.getOutputDeviceId?.();
+    await this.opts.capture.start({
+      mic: true,
+      system: true,
+      aecEnabled: true,
+      ...(outputDeviceId ? { outputDeviceId } : {})
+    });
     this.active = true;
   }
 

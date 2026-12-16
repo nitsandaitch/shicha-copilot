@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { BRAND_CONFIG } from '@shicha/shared';
 import {
   isNativeAddonLoaded,
+  listAudioDevices,
   MockAudioCapture,
   NativeAudioCapture
 } from '@shicha/native-audio';
@@ -35,6 +36,10 @@ import { EnterprisePolicyService } from './policyLoader.js';
 import { DisplayPositionStore } from './positionStore.js';
 import { ResourceBudgetMonitor } from './resourceMonitor.js';
 import { detectOsBuildOrMajor } from './screenShareGuard.js';
+import {
+  DesktopSettingsStore,
+  httpUrlToLiveWsUrl
+} from './settingsStore.js';
 import {
   buildTrayMenuTemplate,
   createTrayIconRgbaBitmap,
@@ -63,16 +68,34 @@ let tray: Tray | null = null;
 let controller: OverlayController | null = null;
 let hotkeyManager: GlobalHotkeyManager | null = null;
 let policyService: EnterprisePolicyService | null = null;
+let settingsStore: DesktopSettingsStore | null = null;
 const resourceMonitor = new ResourceBudgetMonitor();
 let tickInterval: NodeJS.Timeout | null = null;
 let isQuittingCompletely = false;
 
 function getDashboardUrl(): string {
-  return process.env['SHICHA_DASHBOARD_URL'] ?? 'http://127.0.0.1:3000';
+  return (
+    settingsStore?.get().dashboardUrl ??
+    process.env['SHICHA_DASHBOARD_URL'] ??
+    'http://127.0.0.1:3000'
+  );
+}
+
+function getGatewayHttpUrl(): string {
+  return (
+    settingsStore?.get().gatewayHttpUrl ??
+    process.env['SHICHA_GATEWAY_HTTP_URL'] ??
+    process.env['GATEWAY_PUBLIC_HTTP_URL'] ??
+    'http://127.0.0.1:4000'
+  );
 }
 
 function openControlCenterWindow(): void {
+  const targetUrl = getDashboardUrl();
   if (controlCenterWindow && !controlCenterWindow.isDestroyed()) {
+    if (controlCenterWindow.webContents.getURL() !== targetUrl) {
+      void controlCenterWindow.loadURL(targetUrl);
+    }
     controlCenterWindow.show();
     controlCenterWindow.focus();
     return;
@@ -178,12 +201,26 @@ async function bootstrapOverlayApp(): Promise<void> {
   }
   resourceMonitor.sampleCurrentProcess();
 
-  // אכיפת CSP קשיח על תגובות חלון ה-Overlay (כלל 6), בלי לחסום את Next.js ב-Control Center המקומי
-  const dashboardOrigin = new URL(getDashboardUrl()).origin;
+  // טעינת הגדרות שרת והתקן שמע שמורות (לעבודה עצמאית ממתקין Windows .exe/.msi ללא Terminal)
+  const settingsFile = path.join(app.getPath('userData'), 'server-settings.json');
+  settingsStore = new DesktopSettingsStore(settingsFile, {
+    gatewayHttpUrl:
+      process.env['SHICHA_GATEWAY_HTTP_URL'] ??
+      process.env['GATEWAY_PUBLIC_HTTP_URL'] ??
+      'http://127.0.0.1:4000',
+    dashboardUrl: process.env['SHICHA_DASHBOARD_URL'] ?? 'http://127.0.0.1:3000'
+  });
+
+  // אכיפת CSP קשיח על תגובות חלון ה-Overlay (כלל 6), בלי לחסום את Next.js ב-Control Center
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    if (details.url.startsWith(dashboardOrigin)) {
-      callback({ responseHeaders: details.responseHeaders });
-      return;
+    try {
+      const dashboardOrigin = new URL(getDashboardUrl()).origin;
+      if (details.url.startsWith(dashboardOrigin)) {
+        callback({ responseHeaders: details.responseHeaders });
+        return;
+      }
+    } catch {
+      // כתובת לא תקינה — ממשיכים עם CSP קשיח
     }
     callback({
       responseHeaders: {
@@ -224,32 +261,51 @@ async function bootstrapOverlayApp(): Promise<void> {
   const positionFile = path.join(app.getPath('userData'), 'overlay-positions.json');
   const positionStore = new DisplayPositionStore(positionFile);
 
-  const gatewayWsUrl =
-    process.env['SHICHA_GATEWAY_WS_URL'] ?? process.env['GATEWAY_PUBLIC_WS_URL'];
-  const gatewayHttpUrl =
-    process.env['SHICHA_GATEWAY_HTTP_URL'] ??
-    process.env['GATEWAY_PUBLIC_HTTP_URL'] ??
-    'http://localhost:4000';
-
-  let liveGateway: LiveGatewayPort | undefined;
-  if (gatewayWsUrl) {
-    const capture =
-      process.env['SHICHA_AUDIO_MOCK'] === '1' || !isNativeAddonLoaded()
-        ? new MockAudioCapture()
-        : new NativeAudioCapture();
-    liveGateway = new DesktopLiveGatewayBridge({
-      wsUrl: gatewayWsUrl,
-      httpBaseUrl: gatewayHttpUrl,
-      capture,
-      getToken: async () => {
-        const envToken = process.env['SHICHA_GATEWAY_TOKEN'];
-        if (envToken) {
-          return envToken;
-        }
-        return fetchDevGatewayToken(gatewayHttpUrl);
+  const resolveWsUrl = (): string => {
+    const saved = settingsStore?.get().gatewayHttpUrl;
+    if (saved) {
+      try {
+        return httpUrlToLiveWsUrl(saved);
+      } catch {
+        // fallback below
       }
-    });
-  }
+    }
+    return (
+      process.env['SHICHA_GATEWAY_WS_URL'] ??
+      process.env['GATEWAY_PUBLIC_WS_URL'] ??
+      httpUrlToLiveWsUrl(getGatewayHttpUrl())
+    );
+  };
+
+  const capture =
+    process.env['SHICHA_AUDIO_MOCK'] === '1' || !isNativeAddonLoaded()
+      ? new MockAudioCapture()
+      : new NativeAudioCapture();
+
+  const liveGateway: LiveGatewayPort = new DesktopLiveGatewayBridge({
+    wsUrl: resolveWsUrl(),
+    getWsUrl: resolveWsUrl,
+    httpBaseUrl: getGatewayHttpUrl(),
+    capture,
+    getOutputDeviceId: () => settingsStore?.get().outputDeviceId || undefined,
+    getToken: async () => {
+      const envToken = process.env['SHICHA_GATEWAY_TOKEN'];
+      if (envToken) {
+        return envToken;
+      }
+      return fetchDevGatewayToken(getGatewayHttpUrl());
+    }
+  });
+
+  const getOutputDevicesSnapshot = () => {
+    try {
+      return listAudioDevices()
+        .filter((d) => d.direction === 'output')
+        .map((d) => ({ id: d.id, name: d.name, isDefault: d.isDefault }));
+    } catch {
+      return [];
+    }
+  };
 
   controller = new OverlayController({
     window: mainWindow,
@@ -258,6 +314,27 @@ async function bootstrapOverlayApp(): Promise<void> {
     initialState: 'S4_LIVE_EXPANDED',
     positionStore,
     liveGateway,
+    getConnectionSnapshot: () => {
+      const current = settingsStore?.get();
+      return {
+        gatewayHttpUrl: current?.gatewayHttpUrl ?? getGatewayHttpUrl(),
+        dashboardUrl: current?.dashboardUrl ?? getDashboardUrl(),
+        selectedOutputDeviceId: current?.outputDeviceId ?? '',
+        outputDevices: getOutputDevicesSnapshot()
+      };
+    },
+    onUpdateServerConfig: (cfg) => {
+      settingsStore?.update({
+        gatewayHttpUrl: cfg.gatewayHttpUrl,
+        ...(cfg.dashboardUrl ? { dashboardUrl: cfg.dashboardUrl } : {})
+      });
+    },
+    onSetOutputDevice: (deviceId) => {
+      settingsStore?.update({ outputDeviceId: deviceId });
+    },
+    onOpenControlCenter: () => {
+      openControlCenterWindow();
+    },
     getDisplayForPoint: (pt) => screen.getDisplayNearestPoint(pt),
     enumerateWindowSources: async () => {
       const sources = await desktopCapturer.getSources({ types: ['window'] });

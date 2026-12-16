@@ -49,6 +49,13 @@ export interface OverlayControllerOptions {
   readonly enumerateWindowSources?: CaptureSourcesEnumerator;
   readonly liveGateway?: LiveGatewayPort;
   readonly defaultKeyterms?: readonly string[];
+  readonly getConnectionSnapshot?: () => OverlaySnapshot['connection'];
+  readonly onUpdateServerConfig?: (config: {
+    readonly gatewayHttpUrl: string;
+    readonly dashboardUrl?: string;
+  }) => void;
+  readonly onSetOutputDevice?: (deviceId: string) => void;
+  readonly onOpenControlCenter?: () => void;
   readonly onQuitCompletely?: () => void;
   readonly onSnapshotChanged?: (snapshot: OverlaySnapshot) => void;
   readonly onRequestFocusAskAi?: () => void;
@@ -70,6 +77,13 @@ export class OverlayController {
   private readonly positionStore: DisplayPositionStore;
   private readonly enumerateWindowSources: CaptureSourcesEnumerator;
   private readonly liveGateway?: LiveGatewayPort;
+  private readonly getConnectionSnapshot?: () => OverlaySnapshot['connection'];
+  private readonly onUpdateServerConfig?: (config: {
+    readonly gatewayHttpUrl: string;
+    readonly dashboardUrl?: string;
+  }) => void;
+  private readonly onSetOutputDevice?: (deviceId: string) => void;
+  private readonly onOpenControlCenter?: () => void;
   private readonly onQuitCompletely?: () => void;
   private readonly onSnapshotChanged?: (snapshot: OverlaySnapshot) => void;
   private readonly onRequestFocusAskAi?: () => void;
@@ -97,6 +111,10 @@ export class OverlayController {
     this.enumerateWindowSources =
       options.enumerateWindowSources ?? (async () => []);
     this.liveGateway = options.liveGateway;
+    this.getConnectionSnapshot = options.getConnectionSnapshot;
+    this.onUpdateServerConfig = options.onUpdateServerConfig;
+    this.onSetOutputDevice = options.onSetOutputDevice;
+    this.onOpenControlCenter = options.onOpenControlCenter;
     this.onQuitCompletely = options.onQuitCompletely;
     this.onSnapshotChanged = options.onSnapshotChanged;
     this.onRequestFocusAskAi = options.onRequestFocusAskAi;
@@ -326,6 +344,21 @@ export class OverlayController {
           ...this.liveTranscription,
           keyterms: Array.from(new Set(cmd.keyterms.map((t) => t.trim()).filter(Boolean)))
         };
+        break;
+
+      case 'server:set-config':
+        this.onUpdateServerConfig?.({
+          gatewayHttpUrl: cmd.gatewayHttpUrl,
+          ...(cmd.dashboardUrl ? { dashboardUrl: cmd.dashboardUrl } : {})
+        });
+        break;
+
+      case 'audio:set-output-device':
+        this.onSetOutputDevice?.(cmd.deviceId);
+        break;
+
+      case 'control-center:open':
+        this.onOpenControlCenter?.();
         break;
 
       case 'app:quit-to-tray':
@@ -635,6 +668,7 @@ export class OverlayController {
       talkRatioRepPct: this.session.talkRatioRepPct,
       transcript: this.session.transcript,
       liveTranscription: this.liveTranscription,
+      ...(this.getConnectionSnapshot ? { connection: this.getConnectionSnapshot() } : {}),
       cues: this.session.cues,
       askAiHistory: this.session.askAiHistory,
       wrapUp: this.session.wrapUp

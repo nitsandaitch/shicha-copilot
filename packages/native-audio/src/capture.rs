@@ -22,6 +22,8 @@ pub struct NativeStartConfig {
     pub mic: bool,
     pub system: bool,
     pub target_process_pid: Option<u32>,
+    pub output_device_id: Option<String>,
+    pub input_device_id: Option<String>,
     pub aec_enabled: bool,
     pub stream_delay_ms: i32,
 }
@@ -159,7 +161,7 @@ pub fn check_windows_comm_render_mismatch() -> Option<(String, String)> {
     None
 }
 
-fn build_16k_mono_manager(target: CaptureTarget) -> Result<CaptureManager, String> {
+fn build_16k_mono_manager(targets: Vec<CaptureTarget>) -> Result<CaptureManager, String> {
     let i16_16k = Format::new(
         SampleType::I16,
         ByteOrder::Little,
@@ -169,7 +171,7 @@ fn build_16k_mono_manager(target: CaptureTarget) -> Result<CaptureManager, Strin
     )
     .map_err(|e| format!("Failed to construct 16kHz format: {e:?}"))?;
 
-    let req = request(vec![target])
+    let req = request(targets)
         .with_output_converter(Some(OutputConverterConfig::new(i16_16k, DitherMode::None)))
         .with_mixer_config(MixerConfig {
             silence_on_idle: true,
@@ -214,28 +216,74 @@ impl LiveDualCaptureSession {
             return Err("At least one channel (mic or system) must be enabled".to_string());
         }
 
+        let comm_mismatch = check_windows_comm_render_mismatch();
+
         // פתיחת זרמי השמע לפני השקת ה-Thread כדי לדווח שגיאת התקן/הרשאה באופן סינכרוני
         let mut sys_mgr = if cfg.system {
-            let sys_target = if let Some(pid) = cfg.target_process_pid {
-                Discovery::new()
+            let explicit_out = cfg
+                .output_device_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+
+            if let Some(out_id) = explicit_out {
+                let target = CaptureTarget::device(out_id)
+                    .unwrap_or_else(|_| CaptureTarget::default_output(DefaultDeviceMode::Follow));
+                Some(
+                    build_16k_mono_manager(vec![target]).or_else(|_| {
+                        build_16k_mono_manager(vec![CaptureTarget::default_output(
+                            DefaultDeviceMode::Follow,
+                        )])
+                    })?,
+                )
+            } else if let Some(pid) = cfg.target_process_pid {
+                let target = Discovery::new()
                     .process(pid, ProcessScope::Tree, OnRootExit::Stop)
-                    .unwrap_or_else(|_| CaptureTarget::default_output(DefaultDeviceMode::Follow))
+                    .unwrap_or_else(|_| CaptureTarget::default_output(DefaultDeviceMode::Follow));
+                Some(build_16k_mono_manager(vec![target])?)
             } else {
-                CaptureTarget::default_output(DefaultDeviceMode::Follow)
-            };
-            Some(build_16k_mono_manager(sys_target)?)
+                // במצב אוטומטי ב-Windows: לוכד במקביל גם את התקן ה-Console וגם את אוזניית התקשורת (Communications / Jabra / VoiceCenter)
+                let mut targets = vec![CaptureTarget::default_output(DefaultDeviceMode::Follow)];
+                if let Some((_, ref comm_id)) = comm_mismatch {
+                    if let Ok(comm_target) = CaptureTarget::device(comm_id.as_str()) {
+                        targets.push(comm_target);
+                    }
+                }
+                let mgr = build_16k_mono_manager(targets).or_else(|_| {
+                    build_16k_mono_manager(vec![CaptureTarget::default_output(
+                        DefaultDeviceMode::Follow,
+                    )])
+                })?;
+                Some(mgr)
+            }
         } else {
             None
         };
 
         let mut mic_mgr = if cfg.mic {
-            let mic_target = CaptureTarget::microphone(DefaultDeviceMode::Follow);
-            Some(build_16k_mono_manager(mic_target)?)
+            let explicit_in = cfg
+                .input_device_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let mic_target = if let Some(in_id) = explicit_in {
+                CaptureTarget::input_device(in_id)
+                    .unwrap_or_else(|_| CaptureTarget::microphone(DefaultDeviceMode::Follow))
+            } else {
+                CaptureTarget::microphone(DefaultDeviceMode::Follow)
+            };
+            Some(
+                build_16k_mono_manager(vec![mic_target]).or_else(|_| {
+                    build_16k_mono_manager(vec![CaptureTarget::microphone(
+                        DefaultDeviceMode::Follow,
+                    )])
+                })?,
+            )
         } else {
             None
         };
 
-        if let Some((_console_id, comm_id)) = check_windows_comm_render_mismatch() {
+        if let Some((_console_id, comm_id)) = comm_mismatch {
             on_device_change(EmittedDeviceChange {
                 kind: "comm-device-mismatch".to_string(),
                 device_id: comm_id,

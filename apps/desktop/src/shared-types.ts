@@ -100,6 +100,19 @@ export interface WrapUpSnapshot {
   readonly postCall?: PostCallWrapUpResult;
 }
 
+export interface AudioOutputDeviceOption {
+  readonly id: string;
+  readonly name: string;
+  readonly isDefault: boolean;
+}
+
+export interface DesktopConnectionSnapshot {
+  readonly gatewayHttpUrl: string;
+  readonly dashboardUrl: string;
+  readonly selectedOutputDeviceId: string;
+  readonly outputDevices: readonly AudioOutputDeviceOption[];
+}
+
 export interface OverlaySnapshot {
   readonly state: OverlayState;
   readonly locale: SupportedLocale;
@@ -120,6 +133,7 @@ export interface OverlaySnapshot {
   readonly talkRatioRepPct: number;
   readonly transcript: readonly TranscriptLineSnapshot[];
   readonly liveTranscription?: LiveTranscriptionSnapshot;
+  readonly connection?: DesktopConnectionSnapshot;
   readonly cues: readonly CueSnapshot[];
   readonly askAiHistory: readonly AskAiEntrySnapshot[];
   readonly wrapUp: WrapUpSnapshot;

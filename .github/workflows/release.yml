@@ -104,6 +104,27 @@ jobs:
             apps/desktop/release/latest.yml
             apps/desktop/release/SHA256SUMS.txt
 
+      - name: Publish direct download GitHub Pre-Release (Windows)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_preview_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $TAG = "v0.2.0-windows-preview"
+          gh release view $TAG 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $TAG --prerelease --title "Shicha Desktop Windows Preview ($TAG)" --notes "מתקין Windows x64 (NSIS .exe + Enterprise .msi) כולל מנוע שמע WASAPI Loopback + לכידה אוטומטית של אוזניית תקשורת (Communications / VoiceCenter) והגדרות שרת מהאפליקציה. הערה: גרסת תצוגה מקדימה לא חתומה עדיין ב-Authenticode — ב-SmartScreen לחץ 'מידע נוסף' ← 'הפעל בכל זאת'."
+          }
+          $files = @()
+          $files += Get-ChildItem -Path "apps/desktop/release/*.exe" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          $files += Get-ChildItem -Path "apps/desktop/release/*.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          if (Test-Path "apps/desktop/release/SHA256SUMS.txt") {
+            $files += (Resolve-Path "apps/desktop/release/SHA256SUMS.txt").Path
+          }
+          if ($files.Count -gt 0) {
+            gh release upload $TAG @files --clobber
+          }
+
   # ============================================================================
   # macOS Universal (arm64 + x64) — DMG + PKG + ZIP + Hardened Runtime + Notarization
   # ============================================================================
