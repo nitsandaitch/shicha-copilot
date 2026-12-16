@@ -21,14 +21,13 @@ RUN pnpm --filter @shicha/shared build \
 
 FROM node:22-alpine AS runner
 WORKDIR /app
-ENV NODE_ENV=production
+ENV NODE_ENV=development
 ENV GATEWAY_HOST=0.0.0.0
-ENV GATEWAY_PORT=4000
 
 COPY --from=builder /app ./
 
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+  CMD sh -c 'wget -qO- http://127.0.0.1:${PORT:-4000}/health || exit 1'
 
 CMD ["node", "services/gateway/dist/bin.js"]

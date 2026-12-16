@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const desktopRoot = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(desktopRoot, '../..');
 
 /**
  * אורז את תהליך ה-Main של Electron לקובץ ESM עצמאי אחד (`dist/main/main.js`)
@@ -23,6 +24,10 @@ async function preparePack() {
     format: 'esm',
     target: 'node22',
     external: ['electron'],
+    alias: {
+      '@shicha/native-audio': path.join(repoRoot, 'packages/native-audio/dist/index.js'),
+      '@shicha/shared': path.join(repoRoot, 'packages/shared/dist/index.js')
+    },
     banner: {
       js: "import { createRequire as __shichaCreateRequire } from 'node:module'; const require = __shichaCreateRequire(import.meta.url);"
     }

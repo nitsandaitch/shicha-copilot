@@ -21,7 +21,12 @@ export function LiveDashboardShell(): React.JSX.Element {
 
   useEffect(() => {
     let cancelled = false;
-    const configuredGateway = process.env.NEXT_PUBLIC_GATEWAY_URL?.trim();
+    const rawConfigured = process.env.NEXT_PUBLIC_GATEWAY_URL?.trim();
+    const configuredGateway = rawConfigured
+      ? /^https?:\/\//i.test(rawConfigured)
+        ? rawConfigured
+        : `https://${rawConfigured}`
+      : '';
     const isLocalHost =
       typeof window !== 'undefined' &&
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');

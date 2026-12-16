@@ -45,7 +45,8 @@ async function main(): Promise<void> {
     JWT_SECRET:
       process.env['JWT_SECRET'] ??
       'dev-only-jwt-secret-replace-with-32-byte-random-key',
-    ...process.env
+    ...process.env,
+    GATEWAY_PORT: process.env['GATEWAY_PORT'] ?? process.env['PORT'] ?? '4000'
   });
 
   const server = await startGatewayServer({ config, logger: true });
